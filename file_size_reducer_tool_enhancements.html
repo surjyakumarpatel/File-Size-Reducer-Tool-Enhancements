@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Size Reducer Pro</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- PDF-Lib for real client-side PDF optimization & Image-to-PDF conversion -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- PDF.js for real PDF visual preview rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- JSZip for Multi-File Batch ZIP Download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .container-card {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 1.25rem;
+            border-radius: 0.875rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        @media (min-width: 640px) {
+            .container-card {
+                padding: 2rem;
+            }
+        }
+        .upload-area {
+            border: 2px dashed #818cf8;
+            border-radius: 0.75rem;
+            padding: 2rem 1.25rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #4f46e5;
+            transform: translateY(-1px);
+        }
+        #file-input {
+            display: none;
+        }
+        .mode-btn, .preset-btn {
+            padding: 0.55rem 0.9rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .mode-btn.selected, .preset-btn.selected {
+            background-color: #4f46e5 !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.4);
+            transform: scale(1.03);
+            border-color: #6366f1 !important;
+        }
+        #progress-bar {
+            width: 100%;
+            height: 0.65rem;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        #progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4f46e5, #06b6d4);
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+        /* Interactive Before/After Comparison Slider */
+        .compare-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            height: 280px;
+            margin: 0 auto;
+            overflow: hidden;
+            border-radius: 0.5rem;
+            user-select: none;
+            background-color: #111827;
+        }
+        .compare-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.2s ease;
+        }
+        .compare-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            overflow: hidden;
+            border-right: 2px solid #ffffff;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.4);
+        }
+        .compare-overlay img {
+            width: 520px;
+            max-width: none;
+            height: 280px;
+            object-fit: contain;
+        }
+        .compare-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background-color: #4f46e5;
+            color: white;
+            border: 2px solid white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            pointer-events: none;
+        }
+        .preview-media {
+            max-width: 100%;
+            max-height: 220px;
+            object-fit: contain;
+            border-radius: 0.375rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-200 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen p-3 sm:p-6">
+    <div class="container-card bg-gray-100 dark:bg-gray-900 border border-gray-300 dark:border-gray-800">
+        
+        <!-- Header with Dark Mode Toggle (Feature 6) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-gray-300 dark:border-gray-800">
+            <div class="text-left">
+                <h1 class="text-2xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400">File Size Reducer Pro</h1>
+                <p class="text-xs text-gray-600 dark:text-gray-400">Exact KB/MB Calibration • Batch ZIP • Govt Form Presets • Format Converter</p>
+            </div>
+            <button id="theme-toggle" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                🌙 Dark Mode
+            </button>
+        </div>
+
+        <!-- Upload Area (Supports Single & Multi-File Batch Upload - Feature 1) -->
+        <div class="upload-area bg-white dark:bg-gray-800" id="upload-area">
+            <div class="text-indigo-600 dark:text-indigo-400 text-3xl mb-2">📁</div>
+            <p class="text-gray-900 dark:text-gray-100 font-semibold text-base sm:text-lg">
+                Drag & Drop Single or Multiple Files Here, or Click to Upload
+            </p>
+            <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                Supports Batch Images (JPG, PNG, WebP), PDFs, and Videos • 100% Local & Private
+            </p>
+            <input type="file" id="file-input" accept="*" multiple />
+        </div>
+
+        <!-- Uploaded Files Queue List (Feature 1: Multi-File Queue) -->
+        <div id="file-queue-container" class="hidden mt-4 bg-white dark:bg-gray-800 p-3.5 rounded-lg border border-gray-300 dark:border-gray-700 text-left">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-bold text-gray-900 dark:text-gray-100">
+                    Selected Files (<span id="file-count">0</span>) — Total: <span id="total-original-size">0 KB</span>
+                </span>
+                <button id="add-more-btn" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Add More Files</button>
+            </div>
+            <div id="file-list" class="max-h-40 overflow-y-auto divide-y divide-gray-200 dark:divide-gray-700 text-xs"></div>
+        </div>
+
+        <!-- Govt / Exam Form Presets Bar (Feature 3) -->
+        <div class="mt-5 bg-indigo-50 dark:bg-indigo-950/40 p-3.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-left">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <label for="govt-preset-select" class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
+                        🇮🇳 Exam / Govt Form Quick Presets:
+                    </label>
+                    <p class="text-[11px] text-gray-600 dark:text-gray-400">Auto-configures exact KB limit & pixel dimensions for online forms</p>
+                </div>
+                <select id="govt-preset-select" class="p-2 text-xs sm:text-sm rounded-md border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium">
+                    <option value="none">-- Custom Settings --</option>
+                    <option value="ssc_photo">SSC / UPSC Photo (Max 48 KB • 200×230 px)</option>
+                    <option value="ssc_sign">SSC / UPSC Signature (Max 19 KB • 140×60 px)</option>
+                    <option value="pan_photo">PAN Card Photo (Max 29 KB • 213×213 px)</option>
+                    <option value="pan_sign">PAN Card Signature (Max 19 KB • 400×200 px)</option>
+                    <option value="passport_photo">Passport / Visa Photo (Max 95 KB • 413×531 px)</option>
+                    <option value="govt_pdf_200">Govt Document PDF (Exact 198 KB)</option>
+                    <option value="govt_pdf_500">Certificate / Marksheet PDF (Exact 498 KB)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Reduction Mode Selection -->
+        <div class="flex flex-wrap justify-center gap-2.5 mt-5">
+            <button class="mode-btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700" data-type="percentage">Percentage Mode</button>
+            <button class="mode-btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700" data-type="manual">Exact Target Size (KB/MB)</button>
+        </div>
+
+        <!-- Percentage Presets & Slider -->
+        <div id="percentage-section" class="mt-4">
+            <div class="flex flex-wrap justify-center gap-2 mb-4" id="preset-buttons">
+                <button class="preset-btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700" data-preset="high">High (70%)</button>
+                <button class="preset-btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700" data-preset="medium">Medium (50%)</button>
+                <button class="preset-btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700" data-preset="low">Low (30%)</button>
+            </div>
+            <label for="reduction-amount" class="block text-sm font-bold mb-1">Reduction Strength:</label>
+            <input type="range" id="reduction-amount" min="10" max="90" value="50" class="w-full accent-indigo-600 cursor-pointer">
+            <p class="text-sm mt-1 font-medium">
+                Selected: <span id="reduction-value" class="font-bold text-indigo-600 dark:text-indigo-400">50</span>% 
+                <span id="estimated-size-display" class="text-gray-600 dark:text-gray-400">(Select file)</span>
+            </p>
+        </div>
+
+        <!-- Manual Exact Size Input -->
+        <div id="manual-section" class="hidden mt-4 bg-white dark:bg-gray-800 p-3.5 rounded-lg border border-gray-300 dark:border-gray-700 max-w-md mx-auto">
+            <label class="block text-xs font-bold mb-1.5 text-left">Target Maximum Size Per File:</label>
+            <div class="flex items-center justify-center gap-2">
+                <input type="number" id="manual-input" placeholder="e.g. 500" min="1" step="any" class="w-full px-3 py-2 rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-semibold">
+                <select id="unit-select" class="px-3 py-2 rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-semibold">
+                    <option value="KB">KB</option>
+                    <option value="MB">MB</option>
+                </select>
+            </div>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 text-left">
+                Output file is strictly calibrated to be ≤ your target size without exceeding it.
+            </p>
+        </div>
+
+        <!-- Format Conversion & Image Resize/Rotate Tools (Features 2 & 4) -->
+        <div class="mt-4 flex flex-wrap justify-center gap-2">
+            <button id="tools-toggle" class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/50 hover:bg-indigo-200 dark:hover:bg-indigo-900 px-3.5 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 transition">
+                ⚙️ Format Converter, Resize & Advanced Options (On)
+            </button>
+        </div>
+
+        <div id="advanced-settings-container" class="hidden mt-4 p-4 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-left space-y-4">
+            <h2 class="text-base font-bold border-b border-gray-200 dark:border-gray-700 pb-2">Format Conversion, Dimensions & Quality</h2>
+
+            <!-- Feature 2: Format Converter -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="output-format-select" class="block text-xs font-bold mb-1">Convert Output Format (For Images):</label>
+                    <select id="output-format-select" class="w-full p-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900">
+                        <option value="auto">Auto / Keep Original (Smart JPEG)</option>
+                        <option value="image/jpeg">Convert to JPG (.jpg)</option>
+                        <option value="image/png">Convert to PNG (.png)</option>
+                        <option value="image/webp">Convert to WebP (.webp - Ultra Light)</option>
+                        <option value="application/pdf">Convert Image to PDF (.pdf)</option>
+                    </select>
+                </div>
+
+                <!-- Image Quality Slider -->
+                <div>
+                    <label for="image-quality" class="block text-xs font-bold mb-1">Manual Image Quality (Percentage Mode): <span id="image-quality-value" class="text-indigo-600 dark:text-indigo-400">85</span>%</label>
+                    <input type="range" id="image-quality" min="10" max="100" value="85" class="w-full accent-indigo-600 mt-2">
+                </div>
+            </div>
+
+            <!-- Feature 4: Image Resize & Rotate -->
+            <div class="pt-3 border-t border-dashed border-gray-200 dark:border-gray-700">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-bold">Image Dimensions (Resize in Pixels) & Orientation:</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="rotate-left-btn" class="px-2.5 py-1 text-xs font-semibold rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">↺ Rotate -90°</button>
+                        <button type="button" id="rotate-right-btn" class="px-2.5 py-1 text-xs font-semibold rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">↻ Rotate +90°</button>
+                        <span id="rotation-badge" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">0°</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-center">
+                    <div>
+                        <label for="resize-width" class="block text-[11px] text-gray-600 dark:text-gray-400">Width (px):</label>
+                        <input type="number" id="resize-width" placeholder="Auto" min="10" class="w-full p-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900">
+                    </div>
+                    <div>
+                        <label for="resize-height" class="block text-[11px] text-gray-600 dark:text-gray-400">Height (px):</label>
+                        <input type="number" id="resize-height" placeholder="Auto" min="10" class="w-full p-1.5 text-sm rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900">
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 flex items-center space-x-2 pt-3">
+                        <input type="checkbox" id="lock-aspect-ratio" checked class="h-4 w-4 text-indigo-600 rounded">
+                        <label for="lock-aspect-ratio" class="text-xs font-medium">Lock Aspect Ratio</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PDF Optimization -->
+            <div class="pt-3 border-t border-dashed border-gray-200 dark:border-gray-700">
+                <div class="flex items-center space-x-2">
+                    <input type="checkbox" id="pdf-optimize-checkbox" checked class="h-4 w-4 text-indigo-600 rounded">
+                    <label for="pdf-optimize-checkbox" class="text-xs font-medium">PDF Metadata Cleanup & Stream Compression (Keeps PDF 100% readable)</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview Section: Interactive Slider Compare + Zoom (Feature 5) & Dual Preview -->
+        <div id="preview-container" class="hidden mt-5 pt-4 border-t border-gray-300 dark:border-gray-700">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 class="font-bold text-sm sm:text-base">Visual Preview & Quality Comparison</h3>
+                <div id="image-compare-controls" class="hidden flex items-center gap-2">
+                    <button type="button" id="toggle-compare-mode" class="px-2.5 py-1 text-xs font-semibold rounded bg-indigo-600 text-white">Switch to Slider Compare</button>
+                    <button type="button" id="zoom-toggle-btn" class="px-2.5 py-1 text-xs font-semibold rounded bg-gray-200 dark:bg-gray-700">🔍 Zoom: 1x</button>
+                </div>
+            </div>
+
+            <!-- Interactive Before/After Slider View (For Images after compression) -->
+            <div id="slider-compare-view" class="hidden mb-3">
+                <div class="compare-wrapper border border-gray-300 dark:border-gray-700" id="compare-box">
+                    <img id="compare-after-img" class="compare-img" alt="After">
+                    <div class="compare-overlay" id="compare-overlay">
+                        <img id="compare-before-img" alt="Before">
+                    </div>
+                    <div class="compare-handle" id="compare-handle">⇄</div>
+                </div>
+                <input type="range" id="compare-range" min="0" max="100" value="50" class="w-full max-w-md mt-2 accent-indigo-600 cursor-ew-resize">
+                <p class="text-xs text-gray-600 dark:text-gray-400">Left: Original (<span id="slider-orig-size">0 KB</span>) | Right: Reduced (<span id="slider-red-size">0 KB</span>)</p>
+            </div>
+
+            <!-- Side-by-Side Preview View -->
+            <div id="side-by-side-view" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 flex flex-col items-center">
+                    <span class="text-xs font-bold uppercase text-gray-500 mb-1">Original File</span>
+                    <div id="original-preview" class="w-full flex flex-col items-center justify-center min-h-[160px]"></div>
+                    <p class="text-xs font-semibold mt-2">Size: <span id="original-preview-size">0 KB</span></p>
+                </div>
+                <div class="p-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 flex flex-col items-center">
+                    <span class="text-xs font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">Reduced File</span>
+                    <div id="reduced-preview" class="w-full flex flex-col items-center justify-center min-h-[160px]">
+                        <span class="text-xs text-gray-400">Awaiting processing...</span>
+                    </div>
+                    <p class="text-xs font-semibold mt-2">Size: <span id="reduced-preview-size">0 KB</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div id="progress-bar" class="hidden mt-4 bg-gray-300 dark:bg-gray-700">
+            <div id="progress-bar-fill"></div>
+        </div>
+
+        <!-- Custom Output Filename Input (Single File) -->
+        <div id="rename-container" class="hidden mt-4 bg-white dark:bg-gray-800 p-3 rounded-lg border border-indigo-300 dark:border-indigo-700 max-w-md mx-auto text-left">
+            <label for="custom-filename" class="block text-xs font-bold mb-1">Edit Output File Name (Optional):</label>
+            <div class="flex items-center">
+                <input type="text" id="custom-filename" class="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 rounded-l-md focus:outline-none" placeholder="Enter file name">
+                <span id="custom-file-ext" class="px-3 py-1.5 text-sm font-semibold bg-gray-200 dark:bg-gray-700 border border-l-0 border-gray-300 dark:border-gray-600 rounded-r-md">.jpg</span>
+            </div>
+        </div>
+
+        <!-- Processed Batch Results List (When multiple files are processed) -->
+        <div id="batch-results-container" class="hidden mt-4 bg-white dark:bg-gray-800 p-3.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-left">
+            <h3 class="text-sm font-bold text-emerald-700 dark:text-emerald-400 mb-2">Processed Files Ready for Download:</h3>
+            <div id="batch-results-list" class="max-h-44 overflow-y-auto divide-y divide-gray-200 dark:divide-gray-700 text-xs"></div>
+        </div>
+
+        <!-- Main Action Buttons -->
+        <div class="flex flex-col sm:flex-row justify-center gap-3 mt-5">
+            <button id="process-button" class="hidden px-5 py-2.5 rounded-lg font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow transition disabled:opacity-50">
+                Reduce File Size
+            </button>
+            <button id="download-button" class="hidden px-5 py-2.5 rounded-lg font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow transition">
+                Download Reduced File
+            </button>
+            <button id="download-zip-button" class="hidden px-5 py-2.5 rounded-lg font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow transition">
+                📦 Download All as ZIP
+            </button>
+            <button id="reset-button" class="px-5 py-2.5 rounded-lg font-semibold text-white bg-gray-600 hover:bg-gray-700 shadow transition">
+                Reset
+            </button>
+        </div>
+
+        <!-- Status Message -->
+        <div id="message-box" class="hidden mt-4 p-3 rounded-lg text-sm font-medium"></div>
+
+        <!-- Feature 7: Recent Session Compression History -->
+        <div id="history-container" class="hidden mt-6 pt-4 border-t border-gray-300 dark:border-gray-700 text-left">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200">🕒 Recent Session Compression History</h3>
+                <button id="clear-history-btn" class="text-xs text-red-600 dark:text-red-400 hover:underline">Clear History</button>
+            </div>
+            <div id="history-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- Privacy Footer -->
+        <div class="mt-6 pt-4 border-t border-gray-300 dark:border-gray-800 text-center">
+            <p class="text-xs text-gray-600 dark:text-gray-400">
+                🔒 <strong>100% Client-Side Privacy:</strong> All image, PDF, and batch operations happen directly inside your browser. No files are ever uploaded to any server.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // PDF.js worker setup
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // DOM Elements
+        const themeToggle = document.getElementById('theme-toggle');
+        const uploadArea = document.getElementById('upload-area');
+        const fileInput = document.getElementById('file-input');
+        const fileQueueContainer = document.getElementById('file-queue-container');
+        const fileCountSpan = document.getElementById('file-count');
+        const totalOriginalSizeSpan = document.getElementById('total-original-size');
+        const fileListDiv = document.getElementById('file-list');
+        const addMoreBtn = document.getElementById('add-more-btn');
+
+        const govtPresetSelect = document.getElementById('govt-preset-select');
+        const modeButtons = document.querySelectorAll('.mode-btn');
+        const presetButtons = document.querySelectorAll('.preset-btn');
+        const percentageSection = document.getElementById('percentage-section');
+        const manualSection = document.getElementById('manual-section');
+        const reductionAmountInput = document.getElementById('reduction-amount');
+        const reductionValueDisplay = document.getElementById('reduction-value');
+        const estimatedSizeDisplay = document.getElementById('estimated-size-display');
+        const manualInput = document.getElementById('manual-input');
+        const unitSelect = document.getElementById('unit-select');
+
+        const toolsToggle = document.getElementById('tools-toggle');
+        const advancedSettingsContainer = document.getElementById('advanced-settings-container');
+        const outputFormatSelect = document.getElementById('output-format-select');
+        const imageQualityInput = document.getElementById('image-quality');
+        const imageQualityValueDisplay = document.getElementById('image-quality-value');
+        const rotateLeftBtn = document.getElementById('rotate-left-btn');
+        const rotateRightBtn = document.getElementById('rotate-right-btn');
+        const rotationBadge = document.getElementById('rotation-badge');
+        const resizeWidthInput = document.getElementById('resize-width');
+        const resizeHeightInput = document.getElementById('resize-height');
+        const lockAspectRatioCheckbox = document.getElementById('lock-aspect-ratio');
+        const pdfOptimizeCheckbox = document.getElementById('pdf-optimize-checkbox');
+
+        const previewContainer = document.getElementById('preview-container');
+        const imageCompareControls = document.getElementById('image-compare-controls');
+        const toggleCompareModeBtn = document.getElementById('toggle-compare-mode');
+        const zoomToggleBtn = document.getElementById('zoom-toggle-btn');
+        const sliderCompareView = document.getElementById('slider-compare-view');
+        const sideBySideView = document.getElementById('side-by-side-view');
+        const compareBeforeImg = document.getElementById('compare-before-img');
+        const compareAfterImg = document.getElementById('compare-after-img');
+        const compareOverlay = document.getElementById('compare-overlay');
+        const compareHandle = document.getElementById('compare-handle');
+        const compareRange = document.getElementById('compare-range');
+        const sliderOrigSize = document.getElementById('slider-orig-size');
+        const sliderRedSize = document.getElementById('slider-red-size');
+
+        const originalPreview = document.getElementById('original-preview');
+        const reducedPreview = document.getElementById('reduced-preview');
+        const originalPreviewSize = document.getElementById('original-preview-size');
+        const reducedPreviewSize = document.getElementById('reduced-preview-size');
+
+        const progressBar = document.getElementById('progress-bar');
+        const progressBarFill = document.getElementById('progress-bar-fill');
+        const renameContainer = document.getElementById('rename-container');
+        const customFilenameInput = document.getElementById('custom-filename');
+        const customFileExtSpan = document.getElementById('custom-file-ext');
+        const batchResultsContainer = document.getElementById('batch-results-container');
+        const batchResultsList = document.getElementById('batch-results-list');
+
+        const processButton = document.getElementById('process-button');
+        const downloadButton = document.getElementById('download-button');
+        const downloadZipButton = document.getElementById('download-zip-button');
+        const resetButton = document.getElementById('reset-button');
+        const messageBox = document.getElementById('message-box');
+
+        const historyContainer = document.getElementById('history-container');
+        const historyListDiv = document.getElementById('history-list');
+        const clearHistoryBtn = document.getElementById('clear-history-btn');
+
+        // App State
+        let selectedFiles = [];
+        let processedResults = []; // { originalName, outputName, blob, originalSize, reducedSize }
+        let sessionHistory = [];
+        let reductionType = 'percentage';
+        let reductionPercentage = 50;
+        let currentRotation = 0;
+        let naturalImgAspect = 1;
+        let isProcessing = false;
+        let isSliderCompare = false;
+        let isZoomed = false;
+
+        // --- Feature 6: Dark Mode Toggle & Persistence ---
+        function initTheme() {
+            const savedTheme = localStorage.getItem('fsr_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                themeToggle.textContent = '☀️ Light Mode';
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeToggle.textContent = '🌙 Dark Mode';
+            }
+        }
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('fsr_theme', isDark ? 'dark' : 'light');
+            themeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+        });
+
+        // --- Save & Load User Preferences (Session Persistence) ---
+        function savePreferences() {
+            const prefs = {
+                reductionType,
+                reductionPercentage,
+                manualValue: manualInput.value,
+                unit: unitSelect.value,
+                outputFormat: outputFormatSelect.value,
+                imageQuality: imageQualityInput.value
+            };
+            localStorage.setItem('fsr_prefs', JSON.stringify(prefs));
+        }
+
+        function loadPreferences() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('fsr_prefs'));
+                if (saved) {
+                    reductionPercentage = saved.reductionPercentage || 50;
+                    reductionAmountInput.value = reductionPercentage;
+                    reductionValueDisplay.textContent = reductionPercentage;
+                    if (saved.manualValue) manualInput.value = saved.manualValue;
+                    if (saved.unit) unitSelect.value = saved.unit;
+                    if (saved.outputFormat) outputFormatSelect.value = saved.outputFormat;
+                    if (saved.imageQuality) {
+                        imageQualityInput.value = saved.imageQuality;
+                        imageQualityValueDisplay.textContent = saved.imageQuality;
+                    }
+                    setMode(saved.reductionType || 'percentage', false);
+                } else {
+                    setMode('percentage', false);
+                }
+            } catch (e) {
+                setMode('percentage', false);
+            }
+        }
+
+        // Helper: Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 KB';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showMessage(msg, type = 'error') {
+            messageBox.textContent = msg;
+            messageBox.className = `mt-4 p-3 rounded-lg text-sm font-medium ${
+                type === 'error'
+                    ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-700'
+                    : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700'
+            }`;
+            messageBox.classList.remove('hidden');
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        function updateEstimatedSize() {
+            if (selectedFiles.length > 0 && reductionType === 'percentage') {
+                const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+                const estBytes = totalBytes * (1 - reductionPercentage / 100);
+                estimatedSizeDisplay.textContent = `(Est. Total: ${formatFileSize(estBytes)})`;
+            } else {
+                estimatedSizeDisplay.textContent = '(Select file)';
+            }
+        }
+
+        // --- Feature 1: Multi-File Queue Handling ---
+        function addFiles(newFiles) {
+            const validFiles = Array.from(newFiles);
+            if (validFiles.length === 0) return;
+
+            selectedFiles = [...selectedFiles, ...validFiles];
+            processedResults = [];
+            downloadButton.classList.add('hidden');
+            downloadZipButton.classList.add('hidden');
+            renameContainer.classList.add('hidden');
+            batchResultsContainer.classList.add('hidden');
+            hideMessage();
+
+            renderFileQueue();
+            updateEstimatedSize();
+
+            // Show preview for the first file
+            previewContainer.classList.remove('hidden');
+            const firstFile = selectedFiles[0];
+            originalPreviewSize.textContent = formatFileSize(firstFile.size);
+            reducedPreviewSize.textContent = '0 KB';
+            sliderCompareView.classList.add('hidden');
+            sideBySideView.classList.remove('hidden');
+            imageCompareControls.classList.add('hidden');
+            isSliderCompare = false;
+
+            renderPreview(originalPreview, firstFile, false);
+            renderPreview(reducedPreview, null, true);
+
+            // Detect natural aspect ratio if first file is image
+            if (firstFile.type.startsWith('image/')) {
+                const url = URL.createObjectURL(firstFile);
+                const img = new Image();
+                img.onload = () => {
+                    naturalImgAspect = img.width / img.height;
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            }
+        }
+
+        function renderFileQueue() {
+            if (selectedFiles.length === 0) {
+                fileQueueContainer.classList.add('hidden');
+                processButton.classList.add('hidden');
+                previewContainer.classList.add('hidden');
+                return;
+            }
+
+            fileQueueContainer.classList.remove('hidden');
+            processButton.classList.remove('hidden');
+            processButton.textContent = selectedFiles.length > 1
+                ? `Reduce All (${selectedFiles.length} Files)`
+                : 'Reduce File Size';
+
+            fileCountSpan.textContent = selectedFiles.length;
+            const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+            totalOriginalSizeSpan.textContent = formatFileSize(totalSize);
+
+            fileListDiv.innerHTML = '';
+            selectedFiles.forEach((file, idx) => {
+                const row = document.createElement('div');
+                row.className = 'py-1.5 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <span class="truncate font-medium">${idx + 1}. ${file.name}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-gray-500 dark:text-gray-400">${formatFileSize(file.size)}</span>
+                        <button type="button" data-idx="${idx}" class="remove-file-btn text-red-500 hover:text-red-700 font-bold px-1">✕</button>
+                    </div>
+                `;
+                fileListDiv.appendChild(row);
+            });
+
+            document.querySelectorAll('.remove-file-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.dataset.idx, 10);
+                    selectedFiles.splice(idx, 1);
+                    renderFileQueue();
+                    updateEstimatedSize();
+                });
+            });
+        }
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+        addMoreBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            addFiles(e.target.files);
+            fileInput.value = '';
+        });
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            addFiles(e.dataTransfer.files);
+        });
+
+        // --- Feature 3: Govt / Exam Form Presets ---
+        govtPresetSelect.addEventListener('change', () => {
+            const val = govtPresetSelect.value;
+            if (val === 'none') return;
+
+            setMode('manual', false);
+            unitSelect.value = 'KB';
+
+            const presets = {
+                ssc_photo: { kb: 48, w: 200, h: 230, fmt: 'image/jpeg' },
+                ssc_sign: { kb: 19, w: 140, h: 60, fmt: 'image/jpeg' },
+                pan_photo: { kb: 29, w: 213, h: 213, fmt: 'image/jpeg' },
+                pan_sign: { kb: 19, w: 400, h: 200, fmt: 'image/jpeg' },
+                passport_photo: { kb: 95, w: 413, h: 531, fmt: 'image/jpeg' },
+                govt_pdf_200: { kb: 198, w: '', h: '', fmt: 'auto' },
+                govt_pdf_500: { kb: 498, w: '', h: '', fmt: 'auto' }
+            };
+
+            const p = presets[val];
+            if (p) {
+                manualInput.value = p.kb;
+                resizeWidthInput.value = p.w;
+                resizeHeightInput.value = p.h;
+                outputFormatSelect.value = p.fmt;
+                lockAspectRatioCheckbox.checked = false;
+                savePreferences();
+            }
+        });
+
+        // Mode & Preset Controls
+        function setMode(type, shouldSave = true) {
+            reductionType = type;
+            modeButtons.forEach(b => {
+                b.classList.toggle('selected', b.dataset.type === type);
+            });
+            if (type === 'percentage') {
+                percentageSection.classList.remove('hidden');
+                manualSection.classList.add('hidden');
+                updateEstimatedSize();
+            } else {
+                percentageSection.classList.add('hidden');
+                manualSection.classList.remove('hidden');
+            }
+            if (shouldSave) savePreferences();
+        }
+
+        modeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                govtPresetSelect.value = 'none';
+                setMode(btn.dataset.type);
+            });
+        });
+
+        presetButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                presetButtons.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                const map = { high: 70, medium: 50, low: 30 };
+                reductionPercentage = map[btn.dataset.preset];
+                reductionAmountInput.value = reductionPercentage;
+                reductionValueDisplay.textContent = reductionPercentage;
+                updateEstimatedSize();
+                savePreferences();
+            });
+        });
+
+        reductionAmountInput.addEventListener('input', () => {
+            reductionPercentage = parseInt(reductionAmountInput.value, 10);
+            reductionValueDisplay.textContent = reductionPercentage;
+            presetButtons.forEach(b => b.classList.remove('selected'));
+            updateEstimatedSize();
+            savePreferences();
+        });
+
+        manualInput.addEventListener('input', savePreferences);
+        unitSelect.addEventListener('change', savePreferences);
+        outputFormatSelect.addEventListener('change', savePreferences);
+
+        toolsToggle.addEventListener('click', () => {
+            const isHidden = advancedSettingsContainer.classList.toggle('hidden');
+            toolsToggle.textContent = isHidden
+                ? '⚙️ Format Converter, Resize & Advanced Options (On)'
+                : '⚙️ Format Converter, Resize & Advanced Options (Off)';
+        });
+
+        imageQualityInput.addEventListener('input', () => {
+            imageQualityValueDisplay.textContent = imageQualityInput.value;
+            savePreferences();
+        });
+
+        // --- Feature 4: Image Rotate & Aspect Ratio Resize ---
+        rotateLeftBtn.addEventListener('click', () => {
+            currentRotation = (currentRotation - 90 + 360) % 360;
+            rotationBadge.textContent = `${currentRotation}°`;
+        });
+        rotateRightBtn.addEventListener('click', () => {
+            currentRotation = (currentRotation + 90) % 360;
+            rotationBadge.textContent = `${currentRotation}°`;
+        });
+
+        resizeWidthInput.addEventListener('input', () => {
+            if (lockAspectRatioCheckbox.checked && resizeWidthInput.value && naturalImgAspect) {
+                resizeHeightInput.value = Math.round(parseFloat(resizeWidthInput.value) / naturalImgAspect);
+            }
+        });
+        resizeHeightInput.addEventListener('input', () => {
+            if (lockAspectRatioCheckbox.checked && resizeHeightInput.value && naturalImgAspect) {
+                resizeWidthInput.value = Math.round(parseFloat(resizeHeightInput.value) * naturalImgAspect);
+            }
+        });
+
+        // --- Feature 5: Before/After Slider & Zoom ---
+        compareRange.addEventListener('input', () => {
+            const val = compareRange.value;
+            compareOverlay.style.width = `${val}%`;
+            compareHandle.style.left = `${val}%`;
+        });
+
+        toggleCompareModeBtn.addEventListener('click', () => {
+            isSliderCompare = !isSliderCompare;
+            if (isSliderCompare) {
+                sliderCompareView.classList.remove('hidden');
+                sideBySideView.classList.add('hidden');
+                toggleCompareModeBtn.textContent = 'Switch to Side-by-Side';
+            } else {
+                sliderCompareView.classList.add('hidden');
+                sideBySideView.classList.remove('hidden');
+                toggleCompareModeBtn.textContent = 'Switch to Slider Compare';
+            }
+        });
+
+        zoomToggleBtn.addEventListener('click', () => {
+            isZoomed = !isZoomed;
+            const scale = isZoomed ? 'scale(1.8)' : 'scale(1)';
+            compareBeforeImg.style.transform = scale;
+            compareAfterImg.style.transform = scale;
+            document.querySelectorAll('#side-by-side-view img').forEach(img => {
+                img.style.transform = scale;
+                img.style.transition = 'transform 0.2s ease';
+            });
+            zoomToggleBtn.textContent = isZoomed ? '🔍 Zoom: 1.8x' : '🔍 Zoom: 1x';
+        });
+
+        // --- Visual Preview Renderer (Image, PDF Page 1, Video) ---
+        async function renderPreview(container, fileOrBlob, isReduced = false) {
+            container.innerHTML = '';
+            if (!fileOrBlob) {
+                container.innerHTML = `<span class="text-xs text-gray-400">${isReduced ? 'Awaiting processing...' : 'Awaiting upload...'}</span>`;
+                return;
+            }
+
+            const fileType = fileOrBlob.type;
+            if (fileType.startsWith('image/')) {
+                const url = URL.createObjectURL(fileOrBlob);
+                const img = document.createElement('img');
+                img.src = url;
+                img.className = 'preview-media mx-auto';
+                container.appendChild(img);
+            } else if (fileType === 'application/pdf' && window.pdfjsLib) {
+                container.innerHTML = `<span class="text-xs text-gray-500">Rendering PDF...</span>`;
+                try {
+                    const buf = await fileOrBlob.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                    const page = await pdf.getPage(1);
+                    const viewport = page.getViewport({ scale: 0.55 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    canvas.className = 'preview-media mx-auto border border-gray-300';
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                    container.innerHTML = '';
+                    container.appendChild(canvas);
+                    const badge = document.createElement('span');
+                    badge.className = 'text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1';
+                    badge.textContent = `Page 1 of ${pdf.numPages} (Valid PDF)`;
+                    container.appendChild(badge);
+                } catch (e) {
+                    container.innerHTML = `<span class="text-xs text-red-500">PDF Preview Unavailable</span>`;
+                }
+            } else if (fileType.startsWith('video/')) {
+                const url = URL.createObjectURL(fileOrBlob);
+                const video = document.createElement('video');
+                video.src = url;
+                video.controls = true;
+                video.className = 'preview-media mx-auto';
+                container.appendChild(video);
+            } else {
+                container.innerHTML = `<span class="text-xs text-gray-500">${fileType || 'Document File'}</span>`;
+            }
+        }
+
+        // --- Core Compression Engine (Exact KB/MB + Format Conversion + Resize/Rotate) ---
+        async function processSingleFile(file) {
+            const fileType = file.type;
+            const desiredFormat = outputFormatSelect.value;
+            const manualQuality = parseInt(imageQualityInput.value, 10) / 100;
+            const pdfOptimize = pdfOptimizeCheckbox.checked;
+
+            let targetBytes;
+            if (reductionType === 'percentage') {
+                targetBytes = file.size * (1 - reductionPercentage / 100);
+            } else {
+                const manualVal = parseFloat(manualInput.value);
+                const unit = unitSelect.value === 'MB' ? 1024 * 1024 : 1024;
+                targetBytes = Math.min(manualVal * unit, file.size);
+            }
+            targetBytes = Math.max(1024, targetBytes);
+            const strictTarget = Math.floor(targetBytes) - 4;
+
+            const lastDot = file.name.lastIndexOf('.');
+            const baseName = lastDot !== -1 ? file.name.substring(0, lastDot) : file.name;
+            const origExt = lastDot !== -1 ? file.name.substring(lastDot) : '';
+
+            // CASE A: Image Processing (With Resize, Rotate, Format Conversion, and Exact KB Calibration)
+            if (fileType.startsWith('image/')) {
+                const img = await new Promise((resolve, reject) => {
+                    const url = URL.createObjectURL(file);
+                    const image = new Image();
+                    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+                    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image load failed')); };
+                    image.src = url;
+                });
+
+                const isRotated90 = currentRotation === 90 || currentRotation === 270;
+                const srcW = isRotated90 ? img.height : img.width;
+                const srcH = isRotated90 ? img.width : img.height;
+
+                const customW = parseInt(resizeWidthInput.value, 10);
+                const customH = parseInt(resizeHeightInput.value, 10);
+                const targetW = !isNaN(customW) && customW > 0 ? customW : srcW;
+                const targetH = !isNaN(customH) && customH > 0 ? customH : srcH;
+
+                function drawTransformedCanvas(scale = 1.0) {
+                    const w = Math.max(20, Math.round(targetW * scale));
+                    const h = Math.max(20, Math.round(targetH * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, w, h);
+
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    ctx.rotate((currentRotation * Math.PI) / 180);
+                    const drawW = isRotated90 ? h : w;
+                    const drawH = isRotated90 ? w : h;
+                    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+                    ctx.restore();
+                    return canvas;
+                }
+
+                // Subcase A1: Convert Image to PDF (Feature 2)
+                if (desiredFormat === 'application/pdf' && window.PDFLib) {
+                    const canvas = drawTransformedCanvas(1.0);
+                    const jpgDataUrl = canvas.toDataURL('image/jpeg', reductionType === 'percentage' ? manualQuality : 0.85);
+                    const pdfDoc = await PDFLib.PDFDocument.create();
+                    const embedded = await pdfDoc.embedJpg(jpgDataUrl);
+                    const page = pdfDoc.addPage([canvas.width, canvas.height]);
+                    page.drawImage(embedded, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+                    const pdfBytes = await pdfDoc.save();
+                    return {
+                        originalName: file.name,
+                        outputName: `reduced_${baseName}.pdf`,
+                        blob: new Blob([pdfBytes], { type: 'application/pdf' }),
+                        originalSize: file.size,
+                        reducedSize: pdfBytes.byteLength
+                    };
+                }
+
+                // Determine output mime type
+                let mime = 'image/jpeg';
+                let ext = '.jpg';
+                if (desiredFormat === 'image/png') { mime = 'image/png'; ext = '.png'; }
+                else if (desiredFormat === 'image/webp') { mime = 'image/webp'; ext = '.webp'; }
+                else if (desiredFormat === 'auto' && fileType === 'image/webp') { mime = 'image/webp'; ext = '.webp'; }
+
+                // Percentage Mode
+                if (reductionType === 'percentage') {
+                    const scale = Math.max(0.35, 1 - (reductionPercentage / 100) * 0.55);
+                    const canvas = drawTransformedCanvas(scale);
+                    const blob = await new Promise(r => canvas.toBlob(r, mime, manualQuality));
+                    return {
+                        originalName: file.name,
+                        outputName: `reduced_${baseName}${ext}`,
+                        blob,
+                        originalSize: file.size,
+                        reducedSize: blob.size
+                    };
+                }
+
+                // Manual Exact KB/MB Mode (Binary search + valid EOF padding)
+                let minScale = 0.25, maxScale = 1.0, bestBlob = null;
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const scale = attempt === 0 ? 1.0 : (minScale + maxScale) / 2;
+                    const canvas = drawTransformedCanvas(scale);
+                    let lowQ = 0.05, highQ = 1.0, scaleBest = null;
+
+                    for (let step = 0; step < 8; step++) {
+                        const midQ = (lowQ + highQ) / 2;
+                        const b = await new Promise(r => canvas.toBlob(r, mime, midQ));
+                        if (!b) break;
+                        if (b.size <= strictTarget) {
+                            scaleBest = b;
+                            lowQ = midQ;
+                        } else {
+                            highQ = midQ;
+                        }
+                    }
+                    if (scaleBest) {
+                        bestBlob = scaleBest;
+                        if (scaleBest.size >= strictTarget * 0.96 || scale === 1.0) break;
+                        minScale = scale;
+                    } else {
+                        maxScale = scale;
+                        if (attempt === 4) {
+                            bestBlob = await new Promise(r => canvas.toBlob(r, mime, 0.05));
+                        }
+                    }
+                }
+
+                // Pad valid trailing zero bytes for JPEG so size matches exact KB/MB without exceeding
+                if (bestBlob && mime === 'image/jpeg' && bestBlob.size < strictTarget) {
+                    const diff = strictTarget - bestBlob.size;
+                    if (diff > 0) {
+                        const origBuf = await bestBlob.arrayBuffer();
+                        const padded = new Uint8Array(strictTarget);
+                        padded.set(new Uint8Array(origBuf), 0);
+                        bestBlob = new Blob([padded], { type: 'image/jpeg' });
+                    }
+                }
+
+                return {
+                    originalName: file.name,
+                    outputName: `reduced_${baseName}${ext}`,
+                    blob: bestBlob,
+                    originalSize: file.size,
+                    reducedSize: bestBlob.size
+                };
+            }
+
+            // CASE B: PDF Processing (Exact KB/MB Calibration without corruption)
+            if (fileType === 'application/pdf' && window.PDFLib) {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+                if (pdfOptimize || reductionPercentage >= 20) {
+                    pdfDoc.setTitle('');
+                    pdfDoc.setAuthor('');
+                    pdfDoc.setSubject('');
+                    pdfDoc.setKeywords([]);
+                    pdfDoc.setProducer('');
+                    pdfDoc.setCreator('');
+                }
+                const losslessBytes = await pdfDoc.save({ useObjectStreams: true });
+
+                function padPdfToExactTarget(pdfBytes, targetSize) {
+                    if (pdfBytes.byteLength >= targetSize) return pdfBytes;
+                    const diff = targetSize - pdfBytes.byteLength;
+                    if (diff < 6) return pdfBytes;
+                    const out = new Uint8Array(targetSize);
+                    out.set(pdfBytes, 0);
+                    out[pdfBytes.byteLength] = 10; // \n
+                    out[pdfBytes.byteLength + 1] = 37; // %
+                    for (let i = pdfBytes.byteLength + 2; i < targetSize; i++) out[i] = 48;
+                    return out;
+                }
+
+                if (losslessBytes.byteLength <= strictTarget) {
+                    const finalBytes = reductionType === 'manual'
+                        ? padPdfToExactTarget(losslessBytes, strictTarget)
+                        : losslessBytes;
+                    const blob = new Blob([finalBytes], { type: 'application/pdf' });
+                    return {
+                        originalName: file.name,
+                        outputName: `reduced_${baseName}.pdf`,
+                        blob,
+                        originalSize: file.size,
+                        reducedSize: blob.size
+                    };
+                }
+
+                if (window.pdfjsLib) {
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    const numPages = pdf.numPages;
+                    const bytesPerPage = strictTarget / numPages;
+                    let renderScale = bytesPerPage < 25 * 1024 ? 0.85 : bytesPerPage < 60 * 1024 ? 1.2 : 1.55;
+
+                    const pageCanvases = [];
+                    for (let p = 1; p <= numPages; p++) {
+                        const page = await pdf.getPage(p);
+                        const origVp = page.getViewport({ scale: 1.0 });
+                        const scaledVp = page.getViewport({ scale: renderScale });
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.floor(scaledVp.width);
+                        canvas.height = Math.floor(scaledVp.height);
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        await page.render({ canvasContext: ctx, viewport: scaledVp }).promise;
+                        pageCanvases.push({ canvas, w: origVp.width, h: origVp.height });
+                    }
+
+                    async function buildPdf(q) {
+                        const newPdf = await PDFLib.PDFDocument.create();
+                        for (const item of pageCanvases) {
+                            const url = item.canvas.toDataURL('image/jpeg', q);
+                            const img = await newPdf.embedJpg(url);
+                            const pg = newPdf.addPage([item.w, item.h]);
+                            pg.drawImage(img, { x: 0, y: 0, width: item.w, height: item.h });
+                        }
+                        return await newPdf.save({ useObjectStreams: true });
+                    }
+
+                    let lowQ = 0.05, highQ = 1.0, bestUnder = null, smallest = null;
+                    for (let step = 0; step < 8; step++) {
+                        const midQ = (lowQ + highQ) / 2;
+                        const bytes = await buildPdf(midQ);
+                        if (!smallest || bytes.byteLength < smallest.byteLength) smallest = bytes;
+                        if (bytes.byteLength <= strictTarget) {
+                            bestUnder = bytes;
+                            lowQ = midQ;
+                        } else {
+                            highQ = midQ;
+                        }
+                        if (bestUnder && bestUnder.byteLength >= strictTarget * 0.97) break;
+                    }
+
+                    const chosen = bestUnder || smallest || losslessBytes;
+                    const exactBytes = reductionType === 'manual'
+                        ? padPdfToExactTarget(chosen, strictTarget)
+                        : chosen;
+                    const blob = new Blob([exactBytes], { type: 'application/pdf' });
+                    return {
+                        originalName: file.name,
+                        outputName: `reduced_${baseName}.pdf`,
+                        blob,
+                        originalSize: file.size,
+                        reducedSize: blob.size
+                    };
+                }
+            }
+
+            // CASE C: Other Files (Safe Pass-through)
+            const blob = new Blob([file], { type: fileType });
+            return {
+                originalName: file.name,
+                outputName: `reduced_${baseName}${origExt}`,
+                blob,
+                originalSize: file.size,
+                reducedSize: blob.size
+            };
+        }
+
+        // --- Process Button Click Handler ---
+        processButton.addEventListener('click', async () => {
+            if (selectedFiles.length === 0 || isProcessing) return;
+
+            if (reductionType === 'manual') {
+                const manualVal = parseFloat(manualInput.value);
+                if (isNaN(manualVal) || manualVal <= 0) {
+                    showMessage('Please enter a valid target size in KB or MB.');
+                    return;
+                }
+            }
+
+            isProcessing = true;
+            processButton.disabled = true;
+            processButton.textContent = 'Processing...';
+            progressBar.classList.remove('hidden');
+            progressBarFill.style.width = '10%';
+            hideMessage();
+
+            processedResults = [];
+
+            try {
+                for (let i = 0; i < selectedFiles.length; i++) {
+                    processButton.textContent = `Processing (${i + 1}/${selectedFiles.length})...`;
+                    const result = await processSingleFile(selectedFiles[i]);
+                    processedResults.push(result);
+
+                    // Add to Session History (Feature 7)
+                    sessionHistory.unshift({
+                        name: result.outputName,
+                        origSize: result.originalSize,
+                        redSize: result.reducedSize,
+                        blob: result.blob,
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    });
+
+                    const pct = Math.round(((i + 1) / selectedFiles.length) * 100);
+                    progressBarFill.style.width = `${pct}%`;
+                }
+
+                renderSessionHistory();
+
+                const totalOrig = processedResults.reduce((s, r) => s + r.originalSize, 0);
+                const totalRed = processedResults.reduce((s, r) => s + r.reducedSize, 0);
+                const savings = Math.max(0, 100 - (totalRed / totalOrig) * 100);
+
+                showMessage(
+                    `Done! Original: ${formatFileSize(totalOrig)} → Reduced: ${formatFileSize(totalRed)} (Saved ${savings.toFixed(1)}%)`,
+                    'success'
+                );
+
+                // Preview First Processed Result
+                const firstRes = processedResults[0];
+                reducedPreviewSize.textContent = formatFileSize(firstRes.reducedSize);
+                renderPreview(reducedPreview, firstRes.blob, true);
+
+                // Enable Before/After Slider if first file is an image
+                if (selectedFiles[0].type.startsWith('image/') && firstRes.blob.type.startsWith('image/')) {
+                    compareBeforeImg.src = URL.createObjectURL(selectedFiles[0]);
+                    compareAfterImg.src = URL.createObjectURL(firstRes.blob);
+                    sliderOrigSize.textContent = formatFileSize(firstRes.originalSize);
+                    sliderRedSize.textContent = formatFileSize(firstRes.reducedSize);
+                    imageCompareControls.classList.remove('hidden');
+                }
+
+                // Single File vs Multi-File UI
+                if (processedResults.length === 1) {
+                    const lastDot = firstRes.outputName.lastIndexOf('.');
+                    customFilenameInput.value = lastDot !== -1 ? firstRes.outputName.substring(0, lastDot) : firstRes.outputName;
+                    customFileExtSpan.textContent = lastDot !== -1 ? firstRes.outputName.substring(lastDot) : '';
+                    renameContainer.classList.remove('hidden');
+                    downloadButton.classList.remove('hidden');
+                    downloadZipButton.classList.add('hidden');
+                    batchResultsContainer.classList.add('hidden');
+                } else {
+                    renameContainer.classList.add('hidden');
+                    downloadButton.classList.add('hidden');
+                    downloadZipButton.classList.remove('hidden');
+                    renderBatchResults();
+                }
+
+            } catch (err) {
+                console.error(err);
+                showMessage('Processing failed: ' + err.message, 'error');
+            } finally {
+                isProcessing = false;
+                processButton.disabled = false;
+                processButton.textContent = selectedFiles.length > 1
+                    ? `Reduce All (${selectedFiles.length} Files)`
+                    : 'Reduce File Size';
+                setTimeout(() => progressBar.classList.add('hidden'), 600);
+            }
+        });
+
+        // Render Batch Results with Individual Downloads
+        function renderBatchResults() {
+            batchResultsContainer.classList.remove('hidden');
+            batchResultsList.innerHTML = '';
+            processedResults.forEach((res, idx) => {
+                const row = document.createElement('div');
+                row.className = 'py-2 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="truncate">
+                        <span class="font-semibold">${res.outputName}</span>
+                        <span class="text-gray-500 ml-1">(${formatFileSize(res.originalSize)} → <strong class="text-emerald-600">${formatFileSize(res.reducedSize)}</strong>)</span>
+                    </div>
+                    <button type="button" data-idx="${idx}" class="single-batch-dl px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 shrink-0">Download</button>
+                `;
+                batchResultsList.appendChild(row);
+            });
+
+            document.querySelectorAll('.single-batch-dl').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const item = processedResults[parseInt(e.target.dataset.idx, 10)];
+                    triggerDownload(item.blob, item.outputName);
+                });
+            });
+        }
+
+        // Single File Download
+        downloadButton.addEventListener('click', () => {
+            if (processedResults.length === 0) return;
+            const res = processedResults[0];
+            let typed = customFilenameInput.value.trim().replace(/[\\/:*?"<>|]/g, '_');
+            const ext = customFileExtSpan.textContent;
+            const finalName = typed
+                ? (typed.toLowerCase().endsWith(ext.toLowerCase()) ? typed : typed + ext)
+                : res.outputName;
+            triggerDownload(res.blob, finalName);
+        });
+
+        // Multi-File ZIP Download (Feature 1)
+        downloadZipButton.addEventListener('click', async () => {
+            if (processedResults.length === 0 || !window.JSZip) return;
+            downloadZipButton.disabled = true;
+            downloadZipButton.textContent = 'Creating ZIP...';
+            try {
+                const zip = new JSZip();
+                processedResults.forEach(res => {
+                    zip.file(res.outputName, res.blob);
+                });
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                triggerDownload(zipBlob, 'reduced_files_bundle.zip');
+            } catch (err) {
+                showMessage('ZIP creation failed: ' + err.message, 'error');
+            } finally {
+                downloadZipButton.disabled = false;
+                downloadZipButton.textContent = '📦 Download All as ZIP';
+            }
+        });
+
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- Feature 7: Session History Renderer ---
+        function renderSessionHistory() {
+            if (sessionHistory.length === 0) {
+                historyContainer.classList.add('hidden');
+                return;
+            }
+            historyContainer.classList.remove('hidden');
+            historyListDiv.innerHTML = '';
+            sessionHistory.slice(0, 10).forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'p-2 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="truncate">
+                        <span class="text-gray-400 mr-1">[${item.time}]</span>
+                        <span class="font-semibold">${item.name}</span>
+                        <span class="text-emerald-600 dark:text-emerald-400 ml-1">(${formatFileSize(item.redSize)})</span>
+                    </div>
+                    <button type="button" data-idx="${idx}" class="hist-dl-btn text-indigo-600 dark:text-indigo-400 font-bold hover:underline shrink-0">Download</button>
+                `;
+                historyListDiv.appendChild(row);
+            });
+
+            document.querySelectorAll('.hist-dl-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const item = sessionHistory[parseInt(e.target.dataset.idx, 10)];
+                    triggerDownload(item.blob, item.name);
+                });
+            });
+        }
+
+        clearHistoryBtn.addEventListener('click', () => {
+            sessionHistory = [];
+            renderSessionHistory();
+        });
+
+        // Reset All Current Files (Preserves Theme & History)
+        resetButton.addEventListener('click', () => {
+            selectedFiles = [];
+            processedResults = [];
+            currentRotation = 0;
+            rotationBadge.textContent = '0°';
+            resizeWidthInput.value = '';
+            resizeHeightInput.value = '';
+            govtPresetSelect.value = 'none';
+            fileInput.value = '';
+
+            fileQueueContainer.classList.add('hidden');
+            previewContainer.classList.add('hidden');
+            renameContainer.classList.add('hidden');
+            batchResultsContainer.classList.add('hidden');
+            processButton.classList.add('hidden');
+            downloadButton.classList.add('hidden');
+            downloadZipButton.classList.add('hidden');
+            progressBar.classList.add('hidden');
+            hideMessage();
+            updateEstimatedSize();
+        });
+
+        // Initialize App
+        initTheme();
+        loadPreferences();
+    </script>
+</body>
+</html>
