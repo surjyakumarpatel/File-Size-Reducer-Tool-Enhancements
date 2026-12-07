@@ -1,12 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="manifest" href="manifest.json?v=2">
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
-  }
-</script>
+    <link rel="manifest" href="manifest.json">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>File Size Reducer Pro</title>
@@ -88,13 +83,20 @@
         .compare-wrapper {
             position: relative;
             width: 100%;
-            max-width: 520px;
-            height: 280px;
+            max-width: 100%;
+            height: 240px;
             margin: 0 auto;
             overflow: hidden;
             border-radius: 0.5rem;
             user-select: none;
+            touch-action: pan-y;
+            cursor: ew-resize;
             background-color: #111827;
+        }
+        @media (min-width: 640px) {
+            .compare-wrapper {
+                height: 300px;
+            }
         }
         .compare-img {
             position: absolute;
@@ -103,6 +105,7 @@
             width: 100%;
             height: 100%;
             object-fit: contain;
+            pointer-events: none;
             transition: transform 0.2s ease;
         }
         .compare-overlay {
@@ -114,20 +117,26 @@
             overflow: hidden;
             border-right: 2px solid #ffffff;
             box-shadow: 2px 0 8px rgba(0,0,0,0.4);
+            pointer-events: none;
         }
         .compare-overlay img {
-            width: 520px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
             max-width: none;
-            height: 280px;
+            height: 100%;
             object-fit: contain;
+            pointer-events: none;
+            transition: transform 0.2s ease;
         }
         .compare-handle {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 34px;
-            height: 34px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
             background-color: #4f46e5;
             color: white;
@@ -135,10 +144,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 12px;
+            font-size: 14px;
             font-weight: bold;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-            pointer-events: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            cursor: ew-resize;
+            z-index: 20;
         }
         .preview-media {
             max-width: 100%;
@@ -148,8 +158,8 @@
         }
     </style>
 </head>
-<body class="bg-gray-200 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen p-3 sm:p-6">
-    <div class="container-card bg-gray-100 dark:bg-gray-900 border border-gray-300 dark:border-gray-800">
+<body class="bg-gray-200 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen p-2 sm:p-6 overflow-x-hidden">
+    <div class="container-card bg-gray-100 dark:bg-gray-900 border border-gray-300 dark:border-gray-800 w-full">
         
         <!-- Header with Dark Mode Toggle (Feature 6) -->
         <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-gray-300 dark:border-gray-800">
@@ -311,14 +321,22 @@
         <!-- Preview Section: Interactive Slider Compare + Zoom (Feature 5) & Dual Preview -->
         <div id="preview-container" class="hidden mt-5 pt-4 border-t border-gray-300 dark:border-gray-700">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 class="font-bold text-sm sm:text-base">Visual Preview & Quality Comparison</h3>
-                <div id="image-compare-controls" class="hidden flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-bold text-sm sm:text-base">Visual Preview & Quality Comparison</h3>
+                    <!-- Multi-File Preview Selector Controls -->
+                    <div id="preview-nav-controls" class="hidden flex items-center gap-1.5 bg-gray-200 dark:bg-gray-800 px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-700 max-w-full">
+                        <button type="button" id="prev-preview-btn" class="px-2 py-0.5 text-xs font-bold rounded bg-white dark:bg-gray-700 hover:bg-indigo-100 dark:hover:bg-indigo-900" title="Previous File">◀</button>
+                        <select id="preview-file-select" class="text-xs font-semibold bg-transparent max-w-[140px] sm:max-w-[240px] truncate focus:outline-none text-gray-900 dark:text-gray-100"></select>
+                        <button type="button" id="next-preview-btn" class="px-2 py-0.5 text-xs font-bold rounded bg-white dark:bg-gray-700 hover:bg-indigo-100 dark:hover:bg-indigo-900" title="Next File">▶</button>
+                    </div>
+                </div>
+                <div id="image-compare-controls" class="hidden flex flex-wrap items-center gap-2">
                     <button type="button" id="toggle-compare-mode" class="px-2.5 py-1 text-xs font-semibold rounded bg-indigo-600 text-white">Switch to Slider Compare</button>
                     <button type="button" id="zoom-toggle-btn" class="px-2.5 py-1 text-xs font-semibold rounded bg-gray-200 dark:bg-gray-700">🔍 Zoom: 1x</button>
                 </div>
             </div>
 
-            <!-- Interactive Before/After Slider View (For Images after compression) -->
+            <!-- Interactive Before/After Slider View (Direct Drag on Image, No Extra Bottom Bar) -->
             <div id="slider-compare-view" class="hidden mb-3">
                 <div class="compare-wrapper border border-gray-300 dark:border-gray-700" id="compare-box">
                     <img id="compare-after-img" class="compare-img" alt="After">
@@ -327,8 +345,9 @@
                     </div>
                     <div class="compare-handle" id="compare-handle">⇄</div>
                 </div>
-                <input type="range" id="compare-range" min="0" max="100" value="50" class="w-full max-w-md mt-2 accent-indigo-600 cursor-ew-resize">
-                <p class="text-xs text-gray-600 dark:text-gray-400">Left: Original (<span id="slider-orig-size">0 KB</span>) | Right: Reduced (<span id="slider-red-size">0 KB</span>)</p>
+                <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">
+                    Drag <strong>⇄</strong> on image • Left: Original (<span id="slider-orig-size">0 KB</span>) | Right: Reduced (<span id="slider-red-size">0 KB</span>)
+                </p>
             </div>
 
             <!-- Side-by-Side Preview View -->
@@ -445,19 +464,22 @@
         const pdfOptimizeCheckbox = document.getElementById('pdf-optimize-checkbox');
 
         const previewContainer = document.getElementById('preview-container');
+        const previewNavControls = document.getElementById('preview-nav-controls');
+        const prevPreviewBtn = document.getElementById('prev-preview-btn');
+        const nextPreviewBtn = document.getElementById('next-preview-btn');
+        const previewFileSelect = document.getElementById('preview-file-select');
         const imageCompareControls = document.getElementById('image-compare-controls');
         const toggleCompareModeBtn = document.getElementById('toggle-compare-mode');
         const zoomToggleBtn = document.getElementById('zoom-toggle-btn');
         const sliderCompareView = document.getElementById('slider-compare-view');
         const sideBySideView = document.getElementById('side-by-side-view');
+        const compareBox = document.getElementById('compare-box');
         const compareBeforeImg = document.getElementById('compare-before-img');
         const compareAfterImg = document.getElementById('compare-after-img');
         const compareOverlay = document.getElementById('compare-overlay');
         const compareHandle = document.getElementById('compare-handle');
-        const compareRange = document.getElementById('compare-range');
         const sliderOrigSize = document.getElementById('slider-orig-size');
         const sliderRedSize = document.getElementById('slider-red-size');
-
         const originalPreview = document.getElementById('original-preview');
         const reducedPreview = document.getElementById('reduced-preview');
         const originalPreviewSize = document.getElementById('original-preview-size');
@@ -478,77 +500,33 @@
         const messageBox = document.getElementById('message-box');
 
         const historyContainer = document.getElementById('history-container');
-        const historyListDiv = document.getElementById('history-list');
+        const historyList = document.getElementById('history-list');
         const clearHistoryBtn = document.getElementById('clear-history-btn');
 
         // App State
-        let selectedFiles = [];
-        let processedResults = []; // { originalName, outputName, blob, originalSize, reducedSize }
-        let sessionHistory = [];
+        let uploadedFiles = []; // Array of { file, origUrl, reducedBlob, reducedUrl, outputName, origSize, redSize }
+        let currentPreviewIndex = 0;
         let reductionType = 'percentage';
         let reductionPercentage = 50;
-        let currentRotation = 0;
-        let naturalImgAspect = 1;
-        let isProcessing = false;
+        let rotationDegrees = 0;
         let isSliderCompare = false;
         let isZoomed = false;
+        let sessionHistory = [];
 
-        // --- Feature 6: Dark Mode Toggle & Persistence ---
-        function initTheme() {
-            const savedTheme = localStorage.getItem('fsr_theme');
-            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                document.documentElement.classList.add('dark');
-                themeToggle.textContent = '☀️ Light Mode';
-            } else {
-                document.documentElement.classList.remove('dark');
-                themeToggle.textContent = '🌙 Dark Mode';
-            }
-        }
-        themeToggle.addEventListener('click', () => {
-            const isDark = document.documentElement.classList.toggle('dark');
-            localStorage.setItem('fsr_theme', isDark ? 'dark' : 'light');
-            themeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
-        });
+        // Govt Presets Configuration
+        const GOVT_PRESETS = {
+            ssc_photo: { mode: 'manual', size: 48, unit: 'KB', width: 200, height: 230, format: 'image/jpeg' },
+            ssc_sign: { mode: 'manual', size: 19, unit: 'KB', width: 140, height: 60, format: 'image/jpeg' },
+            pan_photo: { mode: 'manual', size: 29, unit: 'KB', width: 213, height: 213, format: 'image/jpeg' },
+            pan_sign: { mode: 'manual', size: 19, unit: 'KB', width: 400, height: 200, format: 'image/jpeg' },
+            passport_photo: { mode: 'manual', size: 95, unit: 'KB', width: 413, height: 531, format: 'image/jpeg' },
+            govt_pdf_200: { mode: 'manual', size: 198, unit: 'KB', width: '', height: '', format: 'application/pdf' },
+            govt_pdf_500: { mode: 'manual', size: 498, unit: 'KB', width: '', height: '', format: 'application/pdf' }
+        };
 
-        // --- Save & Load User Preferences (Session Persistence) ---
-        function savePreferences() {
-            const prefs = {
-                reductionType,
-                reductionPercentage,
-                manualValue: manualInput.value,
-                unit: unitSelect.value,
-                outputFormat: outputFormatSelect.value,
-                imageQuality: imageQualityInput.value
-            };
-            localStorage.setItem('fsr_prefs', JSON.stringify(prefs));
-        }
-
-        function loadPreferences() {
-            try {
-                const saved = JSON.parse(localStorage.getItem('fsr_prefs'));
-                if (saved) {
-                    reductionPercentage = saved.reductionPercentage || 50;
-                    reductionAmountInput.value = reductionPercentage;
-                    reductionValueDisplay.textContent = reductionPercentage;
-                    if (saved.manualValue) manualInput.value = saved.manualValue;
-                    if (saved.unit) unitSelect.value = saved.unit;
-                    if (saved.outputFormat) outputFormatSelect.value = saved.outputFormat;
-                    if (saved.imageQuality) {
-                        imageQualityInput.value = saved.imageQuality;
-                        imageQualityValueDisplay.textContent = saved.imageQuality;
-                    }
-                    setMode(saved.reductionType || 'percentage', false);
-                } else {
-                    setMode('percentage', false);
-                }
-            } catch (e) {
-                setMode('percentage', false);
-            }
-        }
-
-        // Helper: Format file size
+        // Utility: Format Bytes
         function formatFileSize(bytes) {
-            if (bytes === 0) return '0 KB';
+            if (!bytes || bytes === 0) return '0 KB';
             const k = 1024;
             const sizes = ['Bytes', 'KB', 'MB', 'GB'];
             const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -557,172 +535,80 @@
 
         function showMessage(msg, type = 'error') {
             messageBox.textContent = msg;
-            messageBox.className = `mt-4 p-3 rounded-lg text-sm font-medium ${
-                type === 'error'
-                    ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-700'
-                    : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700'
-            }`;
-            messageBox.classList.remove('hidden');
+            messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'border-red-300', 'bg-emerald-100', 'text-emerald-800', 'border-emerald-300', 'dark:bg-red-950/60', 'dark:text-red-300', 'dark:bg-emerald-950/60', 'dark:text-emerald-300');
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'text-red-800', 'border', 'border-red-300', 'dark:bg-red-950/60', 'dark:text-red-300');
+            } else {
+                messageBox.classList.add('bg-emerald-100', 'text-emerald-800', 'border', 'border-emerald-300', 'dark:bg-emerald-950/60', 'dark:text-emerald-300');
+            }
         }
 
         function hideMessage() {
             messageBox.classList.add('hidden');
         }
 
-        function updateEstimatedSize() {
-            if (selectedFiles.length > 0 && reductionType === 'percentage') {
-                const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
-                const estBytes = totalBytes * (1 - reductionPercentage / 100);
-                estimatedSizeDisplay.textContent = `(Est. Total: ${formatFileSize(estBytes)})`;
-            } else {
-                estimatedSizeDisplay.textContent = '(Select file)';
-            }
-        }
-
-        // --- Feature 1: Multi-File Queue Handling ---
-        function addFiles(newFiles) {
-            const validFiles = Array.from(newFiles);
-            if (validFiles.length === 0) return;
-
-            selectedFiles = [...selectedFiles, ...validFiles];
-            processedResults = [];
-            downloadButton.classList.add('hidden');
-            downloadZipButton.classList.add('hidden');
-            renameContainer.classList.add('hidden');
-            batchResultsContainer.classList.add('hidden');
-            hideMessage();
-
-            renderFileQueue();
-            updateEstimatedSize();
-
-            // Show preview for the first file
-            previewContainer.classList.remove('hidden');
-            const firstFile = selectedFiles[0];
-            originalPreviewSize.textContent = formatFileSize(firstFile.size);
-            reducedPreviewSize.textContent = '0 KB';
-            sliderCompareView.classList.add('hidden');
-            sideBySideView.classList.remove('hidden');
-            imageCompareControls.classList.add('hidden');
-            isSliderCompare = false;
-
-            renderPreview(originalPreview, firstFile, false);
-            renderPreview(reducedPreview, null, true);
-
-            // Detect natural aspect ratio if first file is image
-            if (firstFile.type.startsWith('image/')) {
-                const url = URL.createObjectURL(firstFile);
-                const img = new Image();
-                img.onload = () => {
-                    naturalImgAspect = img.width / img.height;
-                    URL.revokeObjectURL(url);
+        // --- Persistence (LocalStorage) ---
+        function savePreferences() {
+            try {
+                const prefs = {
+                    darkMode: document.documentElement.classList.contains('dark'),
+                    reductionType,
+                    reductionPercentage,
+                    manualValue: manualInput.value,
+                    unit: unitSelect.value,
+                    quality: imageQualityInput.value
                 };
-                img.src = url;
-            }
+                localStorage.setItem('fsr_pro_prefs', JSON.stringify(prefs));
+            } catch (e) {}
         }
 
-        function renderFileQueue() {
-            if (selectedFiles.length === 0) {
-                fileQueueContainer.classList.add('hidden');
-                processButton.classList.add('hidden');
-                previewContainer.classList.add('hidden');
-                return;
-            }
-
-            fileQueueContainer.classList.remove('hidden');
-            processButton.classList.remove('hidden');
-            processButton.textContent = selectedFiles.length > 1
-                ? `Reduce All (${selectedFiles.length} Files)`
-                : 'Reduce File Size';
-
-            fileCountSpan.textContent = selectedFiles.length;
-            const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
-            totalOriginalSizeSpan.textContent = formatFileSize(totalSize);
-
-            fileListDiv.innerHTML = '';
-            selectedFiles.forEach((file, idx) => {
-                const row = document.createElement('div');
-                row.className = 'py-1.5 flex items-center justify-between gap-2';
-                row.innerHTML = `
-                    <span class="truncate font-medium">${idx + 1}. ${file.name}</span>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-gray-500 dark:text-gray-400">${formatFileSize(file.size)}</span>
-                        <button type="button" data-idx="${idx}" class="remove-file-btn text-red-500 hover:text-red-700 font-bold px-1">✕</button>
-                    </div>
-                `;
-                fileListDiv.appendChild(row);
-            });
-
-            document.querySelectorAll('.remove-file-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const idx = parseInt(e.target.dataset.idx, 10);
-                    selectedFiles.splice(idx, 1);
-                    renderFileQueue();
-                    updateEstimatedSize();
-                });
-            });
+        function loadPreferences() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('fsr_pro_prefs'));
+                if (!saved) return;
+                if (saved.darkMode) {
+                    document.documentElement.classList.add('dark');
+                    themeToggle.textContent = '☀️ Light Mode';
+                }
+                if (saved.reductionPercentage) {
+                    reductionPercentage = saved.reductionPercentage;
+                    reductionAmountInput.value = reductionPercentage;
+                    reductionValueDisplay.textContent = reductionPercentage;
+                }
+                if (saved.manualValue) manualInput.value = saved.manualValue;
+                if (saved.unit) unitSelect.value = saved.unit;
+                if (saved.quality) {
+                    imageQualityInput.value = saved.quality;
+                    imageQualityValueDisplay.textContent = saved.quality;
+                }
+                if (saved.reductionType) {
+                    setMode(saved.reductionType);
+                }
+            } catch (e) {}
         }
 
-        uploadArea.addEventListener('click', () => fileInput.click());
-        addMoreBtn.addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => {
-            addFiles(e.target.files);
-            fileInput.value = '';
-        });
-        uploadArea.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            uploadArea.classList.add('dragover');
-        });
-        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
-        uploadArea.addEventListener('drop', (e) => {
-            e.preventDefault();
-            uploadArea.classList.remove('dragover');
-            addFiles(e.dataTransfer.files);
+        // --- Feature 6: Dark Mode Toggle ---
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            themeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+            savePreferences();
         });
 
-        // --- Feature 3: Govt / Exam Form Presets ---
-        govtPresetSelect.addEventListener('change', () => {
-            const val = govtPresetSelect.value;
-            if (val === 'none') return;
-
-            setMode('manual', false);
-            unitSelect.value = 'KB';
-
-            const presets = {
-                ssc_photo: { kb: 48, w: 200, h: 230, fmt: 'image/jpeg' },
-                ssc_sign: { kb: 19, w: 140, h: 60, fmt: 'image/jpeg' },
-                pan_photo: { kb: 29, w: 213, h: 213, fmt: 'image/jpeg' },
-                pan_sign: { kb: 19, w: 400, h: 200, fmt: 'image/jpeg' },
-                passport_photo: { kb: 95, w: 413, h: 531, fmt: 'image/jpeg' },
-                govt_pdf_200: { kb: 198, w: '', h: '', fmt: 'auto' },
-                govt_pdf_500: { kb: 498, w: '', h: '', fmt: 'auto' }
-            };
-
-            const p = presets[val];
-            if (p) {
-                manualInput.value = p.kb;
-                resizeWidthInput.value = p.w;
-                resizeHeightInput.value = p.h;
-                outputFormatSelect.value = p.fmt;
-                lockAspectRatioCheckbox.checked = false;
-                savePreferences();
-            }
-        });
-
-        // Mode & Preset Controls
-        function setMode(type, shouldSave = true) {
+        // --- Mode & Preset Handling ---
+        function setMode(type) {
             reductionType = type;
-            modeButtons.forEach(b => {
-                b.classList.toggle('selected', b.dataset.type === type);
+            modeButtons.forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.type === type);
             });
             if (type === 'percentage') {
                 percentageSection.classList.remove('hidden');
                 manualSection.classList.add('hidden');
-                updateEstimatedSize();
             } else {
                 percentageSection.classList.add('hidden');
                 manualSection.classList.remove('hidden');
             }
-            if (shouldSave) savePreferences();
+            updateEstimatedSize();
+            savePreferences();
         }
 
         modeButtons.forEach(btn => {
@@ -736,8 +622,8 @@
             btn.addEventListener('click', () => {
                 presetButtons.forEach(b => b.classList.remove('selected'));
                 btn.classList.add('selected');
-                const map = { high: 70, medium: 50, low: 30 };
-                reductionPercentage = map[btn.dataset.preset];
+                const p = btn.dataset.preset;
+                reductionPercentage = p === 'high' ? 70 : p === 'medium' ? 50 : 30;
                 reductionAmountInput.value = reductionPercentage;
                 reductionValueDisplay.textContent = reductionPercentage;
                 updateEstimatedSize();
@@ -755,13 +641,42 @@
 
         manualInput.addEventListener('input', savePreferences);
         unitSelect.addEventListener('change', savePreferences);
-        outputFormatSelect.addEventListener('change', savePreferences);
 
+        function updateEstimatedSize() {
+            if (uploadedFiles.length > 0 && reductionType === 'percentage') {
+                const totalBytes = uploadedFiles.reduce((acc, item) => acc + item.origSize, 0);
+                const estBytes = totalBytes * (1 - reductionPercentage / 100);
+                estimatedSizeDisplay.textContent = `(Approx Total: ${formatFileSize(estBytes)})`;
+            } else {
+                estimatedSizeDisplay.textContent = '(Select file)';
+            }
+        }
+
+        // --- Feature 3: Govt / Exam Form Quick Presets ---
+        govtPresetSelect.addEventListener('change', () => {
+            const val = govtPresetSelect.value;
+            if (val === 'none' || !GOVT_PRESETS[val]) return;
+            const cfg = GOVT_PRESETS[val];
+            setMode(cfg.mode);
+            manualInput.value = cfg.size;
+            unitSelect.value = cfg.unit;
+            resizeWidthInput.value = cfg.width;
+            resizeHeightInput.value = cfg.height;
+            outputFormatSelect.value = cfg.format;
+            if (cfg.width || cfg.height) {
+                lockAspectRatioCheckbox.checked = false;
+            }
+            advancedSettingsContainer.classList.remove('hidden');
+            toolsToggle.textContent = '⚙️ Format Converter, Resize & Advanced Options (On)';
+            showMessage(`Applied preset: ${govtPresetSelect.options[govtPresetSelect.selectedIndex].text}`, 'success');
+        });
+
+        // --- Feature 2 & 4: Advanced Tools Toggle, Resize & Rotate ---
         toolsToggle.addEventListener('click', () => {
             const isHidden = advancedSettingsContainer.classList.toggle('hidden');
             toolsToggle.textContent = isHidden
-                ? '⚙️ Format Converter, Resize & Advanced Options (On)'
-                : '⚙️ Format Converter, Resize & Advanced Options (Off)';
+                ? '⚙️ Format Converter, Resize & Advanced Options (Off)'
+                : '⚙️ Format Converter, Resize & Advanced Options (On)';
         });
 
         imageQualityInput.addEventListener('input', () => {
@@ -769,32 +684,341 @@
             savePreferences();
         });
 
-        // --- Feature 4: Image Rotate & Aspect Ratio Resize ---
         rotateLeftBtn.addEventListener('click', () => {
-            currentRotation = (currentRotation - 90 + 360) % 360;
-            rotationBadge.textContent = `${currentRotation}°`;
+            rotationDegrees = (rotationDegrees - 90 + 360) % 360;
+            rotationBadge.textContent = `${rotationDegrees}°`;
         });
+
         rotateRightBtn.addEventListener('click', () => {
-            currentRotation = (currentRotation + 90) % 360;
-            rotationBadge.textContent = `${currentRotation}°`;
+            rotationDegrees = (rotationDegrees + 90) % 360;
+            rotationBadge.textContent = `${rotationDegrees}°`;
         });
 
+        // Aspect Ratio Locking for Resize Inputs
         resizeWidthInput.addEventListener('input', () => {
-            if (lockAspectRatioCheckbox.checked && resizeWidthInput.value && naturalImgAspect) {
-                resizeHeightInput.value = Math.round(parseFloat(resizeWidthInput.value) / naturalImgAspect);
-            }
-        });
-        resizeHeightInput.addEventListener('input', () => {
-            if (lockAspectRatioCheckbox.checked && resizeHeightInput.value && naturalImgAspect) {
-                resizeWidthInput.value = Math.round(parseFloat(resizeHeightInput.value) * naturalImgAspect);
+            if (!lockAspectRatioCheckbox.checked || uploadedFiles.length === 0) return;
+            const currentItem = uploadedFiles[currentPreviewIndex];
+            if (currentItem && currentItem.naturalWidth && currentItem.naturalHeight && resizeWidthInput.value) {
+                const ratio = currentItem.naturalHeight / currentItem.naturalWidth;
+                resizeHeightInput.value = Math.round(parseFloat(resizeWidthInput.value) * ratio);
             }
         });
 
-        // --- Feature 5: Before/After Slider & Zoom ---
-        compareRange.addEventListener('input', () => {
-            const val = compareRange.value;
-            compareOverlay.style.width = `${val}%`;
-            compareHandle.style.left = `${val}%`;
+        resizeHeightInput.addEventListener('input', () => {
+            if (!lockAspectRatioCheckbox.checked || uploadedFiles.length === 0) return;
+            const currentItem = uploadedFiles[currentPreviewIndex];
+            if (currentItem && currentItem.naturalWidth && currentItem.naturalHeight && resizeHeightInput.value) {
+                const ratio = currentItem.naturalWidth / currentItem.naturalHeight;
+                resizeWidthInput.value = Math.round(parseFloat(resizeHeightInput.value) * ratio);
+            }
+        });
+
+        // --- Feature 1: File Upload & Multi-File Queue ---
+        uploadArea.addEventListener('click', () => fileInput.click());
+        addMoreBtn.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                addFilesToQueue(e.dataTransfer.files);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                addFilesToQueue(e.target.files);
+                fileInput.value = '';
+            }
+        });
+
+        async function addFilesToQueue(fileListObj) {
+            hideMessage();
+            const newFiles = Array.from(fileListObj);
+            for (const file of newFiles) {
+                const item = {
+                    file,
+                    origSize: file.size,
+                    origUrl: null,
+                    reducedBlob: null,
+                    reducedUrl: null,
+                    outputName: file.name,
+                    redSize: 0,
+                    naturalWidth: 0,
+                    naturalHeight: 0
+                };
+                if (file.type.startsWith('image/')) {
+                    item.origUrl = URL.createObjectURL(file);
+                    await new Promise(resolve => {
+                        const img = new Image();
+                        img.onload = () => {
+                            item.naturalWidth = img.naturalWidth;
+                            item.naturalHeight = img.naturalHeight;
+                            resolve();
+                        };
+                        img.onerror = resolve;
+                        img.src = item.origUrl;
+                    });
+                } else if (file.type === 'application/pdf') {
+                    item.origUrl = await renderPdfFirstPageToDataUrl(file);
+                } else if (file.type.startsWith('video/')) {
+                    item.origUrl = URL.createObjectURL(file);
+                }
+                uploadedFiles.push(item);
+            }
+
+            currentPreviewIndex = uploadedFiles.length - newFiles.length;
+            renderFileQueue();
+            updatePreviewSelector();
+            await displayPreviewAtIndex(currentPreviewIndex);
+
+            processButton.classList.remove('hidden');
+            previewContainer.classList.remove('hidden');
+            downloadButton.classList.add('hidden');
+            downloadZipButton.classList.add('hidden');
+            renameContainer.classList.add('hidden');
+            batchResultsContainer.classList.add('hidden');
+            updateEstimatedSize();
+        }
+
+        function renderFileQueue() {
+            if (uploadedFiles.length === 0) {
+                fileQueueContainer.classList.add('hidden');
+                return;
+            }
+            fileQueueContainer.classList.remove('hidden');
+            fileCountSpan.textContent = uploadedFiles.length;
+            const totalSize = uploadedFiles.reduce((sum, f) => sum + f.origSize, 0);
+            totalOriginalSizeSpan.textContent = formatFileSize(totalSize);
+
+            fileListDiv.innerHTML = '';
+            uploadedFiles.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = `py-2 px-1.5 flex items-center justify-between gap-2 ${idx === currentPreviewIndex ? 'bg-indigo-50 dark:bg-indigo-950/50 rounded' : ''}`;
+                row.innerHTML = `
+                    <div class="truncate flex-1">
+                        <span class="font-semibold text-gray-800 dark:text-gray-200">${idx + 1}. ${item.file.name}</span>
+                        <span class="text-gray-500 ml-1">(${formatFileSize(item.origSize)})</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" class="preview-item-btn px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-200" data-idx="${idx}">👁️ Preview</button>
+                        <button type="button" class="remove-item-btn px-2 py-0.5 rounded bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-300 font-bold hover:bg-red-200" data-idx="${idx}">✕</button>
+                    </div>
+                `;
+                fileListDiv.appendChild(row);
+            });
+
+            fileListDiv.querySelectorAll('.preview-item-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = parseInt(btn.dataset.idx, 10);
+                    displayPreviewAtIndex(idx);
+                });
+            });
+
+            fileListDiv.querySelectorAll('.remove-item-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = parseInt(btn.dataset.idx, 10);
+                    if (uploadedFiles[idx].origUrl && uploadedFiles[idx].origUrl.startsWith('blob:')) {
+                        URL.revokeObjectURL(uploadedFiles[idx].origUrl);
+                    }
+                    if (uploadedFiles[idx].reducedUrl && uploadedFiles[idx].reducedUrl.startsWith('blob:')) {
+                        URL.revokeObjectURL(uploadedFiles[idx].reducedUrl);
+                    }
+                    uploadedFiles.splice(idx, 1);
+                    if (uploadedFiles.length === 0) {
+                        resetUI();
+                    } else {
+                        currentPreviewIndex = Math.min(currentPreviewIndex, uploadedFiles.length - 1);
+                        renderFileQueue();
+                        updatePreviewSelector();
+                        displayPreviewAtIndex(currentPreviewIndex);
+                        updateEstimatedSize();
+                    }
+                });
+            });
+        }
+
+        // --- Multi-File Preview Switcher ---
+        function updatePreviewSelector() {
+            if (uploadedFiles.length > 1) {
+                previewNavControls.classList.remove('hidden');
+                previewFileSelect.innerHTML = '';
+                uploadedFiles.forEach((item, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = idx;
+                    opt.textContent = `${idx + 1}/${uploadedFiles.length}: ${item.file.name}`;
+                    previewFileSelect.appendChild(opt);
+                });
+                previewFileSelect.value = currentPreviewIndex;
+            } else {
+                previewNavControls.classList.add('hidden');
+            }
+        }
+
+        prevPreviewBtn.addEventListener('click', () => {
+            if (uploadedFiles.length <= 1) return;
+            const nextIdx = (currentPreviewIndex - 1 + uploadedFiles.length) % uploadedFiles.length;
+            displayPreviewAtIndex(nextIdx);
+        });
+
+        nextPreviewBtn.addEventListener('click', () => {
+            if (uploadedFiles.length <= 1) return;
+            const nextIdx = (currentPreviewIndex + 1) % uploadedFiles.length;
+            displayPreviewAtIndex(nextIdx);
+        });
+
+        previewFileSelect.addEventListener('change', () => {
+            displayPreviewAtIndex(parseInt(previewFileSelect.value, 10));
+        });
+
+        async function renderPdfFirstPageToDataUrl(fileOrBlob) {
+            try {
+                if (!window.pdfjsLib) return null;
+                const arrayBuffer = await fileOrBlob.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const page = await pdf.getPage(1);
+                const viewport = page.getViewport({ scale: 1.0 });
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                return canvas.toDataURL('image/jpeg', 0.8);
+            } catch (e) {
+                console.warn('PDF preview render warning:', e);
+                return null;
+            }
+        }
+
+        async function displayPreviewAtIndex(idx) {
+            if (!uploadedFiles[idx]) return;
+            currentPreviewIndex = idx;
+            if (previewFileSelect.options.length > idx) {
+                previewFileSelect.value = idx;
+            }
+            renderFileQueue();
+
+            const item = uploadedFiles[idx];
+            originalPreviewSize.textContent = formatFileSize(item.origSize);
+            reducedPreviewSize.textContent = item.reducedBlob ? formatFileSize(item.redSize) : '0 KB';
+
+            // Render Original Preview
+            originalPreview.innerHTML = '';
+            if (item.file.type.startsWith('image/') && item.origUrl) {
+                originalPreview.innerHTML = `<img src="${item.origUrl}" class="preview-media" alt="Original">`;
+            } else if (item.file.type === 'application/pdf') {
+                if (item.origUrl) {
+                    originalPreview.innerHTML = `<img src="${item.origUrl}" class="preview-media border" alt="PDF Page 1"><span class="text-[10px] text-gray-500 mt-1">PDF Page 1 Preview</span>`;
+                } else {
+                    originalPreview.innerHTML = `<div class="p-6 text-center text-gray-500 text-xs">📄 PDF Document<br/>(${item.file.name})</div>`;
+                }
+            } else if (item.file.type.startsWith('video/') && item.origUrl) {
+                originalPreview.innerHTML = `<video src="${item.origUrl}" controls class="preview-media"></video>`;
+            } else {
+                originalPreview.innerHTML = `<div class="p-6 text-center text-gray-500 text-xs">📁 ${item.file.name}</div>`;
+            }
+
+            // Render Reduced Preview
+            reducedPreview.innerHTML = '';
+            const isBothImages = item.file.type.startsWith('image/') && item.reducedBlob && item.reducedBlob.type.startsWith('image/');
+            if (item.reducedBlob) {
+                if (item.reducedBlob.type.startsWith('image/') && item.reducedUrl) {
+                    reducedPreview.innerHTML = `<img src="${item.reducedUrl}" class="preview-media" alt="Reduced">`;
+                } else if (item.reducedBlob.type === 'application/pdf') {
+                    if (item.reducedUrl) {
+                        reducedPreview.innerHTML = `<img src="${item.reducedUrl}" class="preview-media border" alt="Reduced PDF Page 1"><span class="text-[10px] text-emerald-600 mt-1">Valid Optimized PDF</span>`;
+                    } else {
+                        reducedPreview.innerHTML = `<div class="p-6 text-center text-emerald-600 text-xs">✅ Valid PDF Ready</div>`;
+                    }
+                } else if (item.reducedBlob.type.startsWith('video/') && item.reducedUrl) {
+                    reducedPreview.innerHTML = `<video src="${item.reducedUrl}" controls class="preview-media"></video>`;
+                } else {
+                    reducedPreview.innerHTML = `<div class="p-6 text-center text-emerald-600 text-xs">✅ File Processed (${formatFileSize(item.redSize)})</div>`;
+                }
+            } else {
+                reducedPreview.innerHTML = `<span class="text-xs text-gray-400">Awaiting processing...</span>`;
+            }
+
+            // Configure Interactive Compare Slider visibility
+            if (isBothImages) {
+                imageCompareControls.classList.remove('hidden');
+                compareBeforeImg.src = item.origUrl;
+                compareAfterImg.src = item.reducedUrl;
+                sliderOrigSize.textContent = formatFileSize(item.origSize);
+                sliderRedSize.textContent = formatFileSize(item.redSize);
+                if (isSliderCompare) {
+                    sliderCompareView.classList.remove('hidden');
+                    sideBySideView.classList.add('hidden');
+                    requestAnimationFrame(() => {
+                        syncCompareOverlayWidth();
+                        compareOverlay.style.width = `${currentSliderPct}%`;
+                        compareHandle.style.left = `${currentSliderPct}%`;
+                    });
+                }
+            } else {
+                imageCompareControls.classList.add('hidden');
+                sliderCompareView.classList.add('hidden');
+                sideBySideView.classList.remove('hidden');
+                isSliderCompare = false;
+                toggleCompareModeBtn.textContent = 'Switch to Slider Compare';
+            }
+        }
+
+        // --- Feature 5: Direct Image Drag Before/After Slider & Auto-Responsive Resize ---
+        let isDraggingSlider = false;
+        let currentSliderPct = 50;
+
+        function syncCompareOverlayWidth() {
+            if (!compareBox || !compareBeforeImg) return;
+            const boxWidth = compareBox.getBoundingClientRect().width;
+            if (boxWidth > 0) {
+                compareBeforeImg.style.width = `${boxWidth}px`;
+            }
+        }
+
+        function setComparePosition(clientX) {
+            const rect = compareBox.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            let pct = ((clientX - rect.left) / rect.width) * 100;
+            pct = Math.max(0, Math.min(100, pct));
+            currentSliderPct = pct;
+            compareOverlay.style.width = `${pct}%`;
+            compareHandle.style.left = `${pct}%`;
+        }
+
+        compareBox.addEventListener('mousedown', (e) => {
+            isDraggingSlider = true;
+            setComparePosition(e.clientX);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingSlider) return;
+            setComparePosition(e.clientX);
+        });
+        window.addEventListener('mouseup', () => {
+            isDraggingSlider = false;
+        });
+
+        compareBox.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                isDraggingSlider = true;
+                setComparePosition(e.touches[0].clientX);
+            }
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (!isDraggingSlider || e.touches.length === 0) return;
+            setComparePosition(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener('touchend', () => {
+            isDraggingSlider = false;
+        });
+
+        window.addEventListener('resize', () => {
+            syncCompareOverlayWidth();
         });
 
         toggleCompareModeBtn.addEventListener('click', () => {
@@ -803,6 +1027,11 @@
                 sliderCompareView.classList.remove('hidden');
                 sideBySideView.classList.add('hidden');
                 toggleCompareModeBtn.textContent = 'Switch to Side-by-Side';
+                requestAnimationFrame(() => {
+                    syncCompareOverlayWidth();
+                    compareOverlay.style.width = `${currentSliderPct}%`;
+                    compareHandle.style.left = `${currentSliderPct}%`;
+                });
             } else {
                 sliderCompareView.classList.add('hidden');
                 sideBySideView.classList.remove('hidden');
@@ -812,478 +1041,383 @@
 
         zoomToggleBtn.addEventListener('click', () => {
             isZoomed = !isZoomed;
-            const scale = isZoomed ? 'scale(1.8)' : 'scale(1)';
+            const scale = isZoomed ? 'scale(2)' : 'scale(1)';
             compareBeforeImg.style.transform = scale;
             compareAfterImg.style.transform = scale;
-            document.querySelectorAll('#side-by-side-view img').forEach(img => {
-                img.style.transform = scale;
-                img.style.transition = 'transform 0.2s ease';
-            });
-            zoomToggleBtn.textContent = isZoomed ? '🔍 Zoom: 1.8x' : '🔍 Zoom: 1x';
+            zoomToggleBtn.textContent = isZoomed ? '🔍 Zoom: 2x' : '🔍 Zoom: 1x';
         });
 
-        // --- Visual Preview Renderer (Image, PDF Page 1, Video) ---
-        async function renderPreview(container, fileOrBlob, isReduced = false) {
-            container.innerHTML = '';
-            if (!fileOrBlob) {
-                container.innerHTML = `<span class="text-xs text-gray-400">${isReduced ? 'Awaiting processing...' : 'Awaiting upload...'}</span>`;
+        // --- Exact Byte-Level Padding Helper (Valid EOF Trailing Bytes for JPEG/PDF) ---
+        async function applyExactTargetSizePadding(blob, targetBytes) {
+            if (!targetBytes || blob.size >= targetBytes) return blob;
+            const diff = Math.floor(targetBytes - blob.size);
+            if (diff <= 0 || diff > 15 * 1024 * 1024) return blob; // Safety cap 15MB
+
+            const origBuffer = await blob.arrayBuffer();
+            const paddedArray = new Uint8Array(origBuffer.byteLength + diff);
+            paddedArray.set(new Uint8Array(origBuffer), 0);
+
+            if (blob.type === 'application/pdf') {
+                // Valid PDF trailing comment bytes (%000...) after %%EOF
+                paddedArray[origBuffer.byteLength] = 0x0A; // newline
+                paddedArray[origBuffer.byteLength + 1] = 0x25; // '%'
+                for (let i = 2; i < diff; i++) {
+                    paddedArray[origBuffer.byteLength + i] = 0x20; // space
+                }
+            }
+            // For JPEG/WebP/PNG, trailing zero bytes after EOI/IEND are ignored by all standard decoders
+            return new Blob([paddedArray], { type: blob.type });
+        }
+
+        // --- Core Image Compression & Format Conversion Engine ---
+        async function compressImageFile(file, targetBytes, percentageModePct) {
+            const img = await new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => resolve(image);
+                image.onerror = reject;
+                image.src = URL.createObjectURL(file);
+            });
+
+            const selectedFormat = outputFormatSelect.value;
+            let outMime = file.type;
+            if (selectedFormat === 'image/jpeg' || selectedFormat === 'image/png' || selectedFormat === 'image/webp' || selectedFormat === 'application/pdf') {
+                outMime = selectedFormat;
+            } else if (file.type === 'image/png' && (targetBytes || percentageModePct >= 40)) {
+                // Smart conversion to JPEG for heavy compression unless PNG explicitly requested
+                outMime = 'image/jpeg';
+            }
+
+            const renderMime = outMime === 'application/pdf' ? 'image/jpeg' : outMime;
+
+            // Determine base dimensions with rotation
+            const swapDims = rotationDegrees === 90 || rotationDegrees === 270;
+            let baseW = swapDims ? img.naturalHeight : img.naturalWidth;
+            let baseH = swapDims ? img.naturalWidth : img.naturalHeight;
+
+            if (resizeWidthInput.value) baseW = parseInt(resizeWidthInput.value, 10);
+            if (resizeHeightInput.value) baseH = parseInt(resizeHeightInput.value, 10);
+
+            function drawToCanvas(scale, quality) {
+                const canvas = document.createElement('canvas');
+                const w = Math.max(10, Math.round(baseW * scale));
+                const h = Math.max(10, Math.round(baseH * scale));
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                if (renderMime === 'image/jpeg') {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, w, h);
+                }
+                ctx.save();
+                ctx.translate(w / 2, h / 2);
+                ctx.rotate((rotationDegrees * Math.PI) / 180);
+                const drawW = swapDims ? h : w;
+                const drawH = swapDims ? w : h;
+                ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+                ctx.restore();
+                return new Promise(res => canvas.toBlob(res, renderMime, quality));
+            }
+
+            let finalBlob;
+
+            if (targetBytes) {
+                // Binary search over quality & scale so result is strictly <= targetBytes
+                let bestBlob = null;
+                let scale = 1.0;
+
+                for (let step = 0; step < 5; step++) {
+                    let lowQ = 0.05;
+                    let highQ = 0.98;
+                    for (let iter = 0; iter < 8; iter++) {
+                        const midQ = (lowQ + highQ) / 2;
+                        const candidate = await drawToCanvas(scale, midQ);
+                        if (candidate.size <= targetBytes) {
+                            bestBlob = candidate;
+                            lowQ = midQ;
+                        } else {
+                            highQ = midQ;
+                        }
+                    }
+                    if (bestBlob && bestBlob.size <= targetBytes) break;
+                    scale *= 0.72;
+                }
+
+                if (!bestBlob) {
+                    bestBlob = await drawToCanvas(0.25, 0.05);
+                }
+                finalBlob = bestBlob;
+            } else {
+                const userQuality = parseInt(imageQualityInput.value, 10) / 100;
+                const scaleFactor = Math.max(0.35, 1 - (percentageModePct / 100) * 0.55);
+                finalBlob = await drawToCanvas(scaleFactor, userQuality);
+            }
+
+            // If Image-to-PDF conversion was selected
+            if (outMime === 'application/pdf' && window.PDFLib) {
+                const pdfDoc = await PDFLib.PDFDocument.create();
+                const jpgBytes = await finalBlob.arrayBuffer();
+                const embeddedImg = await pdfDoc.embedJpg(jpgBytes);
+                const page = pdfDoc.addPage([embeddedImg.width, embeddedImg.height]);
+                page.drawImage(embeddedImg, { x: 0, y: 0, width: embeddedImg.width, height: embeddedImg.height });
+                const pdfBytes = await pdfDoc.save();
+                finalBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+            }
+
+            if (targetBytes && finalBlob.size < targetBytes) {
+                finalBlob = await applyExactTargetSizePadding(finalBlob, targetBytes);
+            }
+
+            URL.revokeObjectURL(img.src);
+            return finalBlob;
+        }
+
+        // --- Core PDF Compression Engine (100% Valid Output) ---
+        async function compressPdfFile(file, targetBytes, percentageModePct) {
+            const origBuffer = await file.arrayBuffer();
+
+            // Step 1: Try lossless structural optimization via pdf-lib
+            if (window.PDFLib && pdfOptimizeCheckbox.checked) {
+                try {
+                    const srcDoc = await PDFLib.PDFDocument.load(origBuffer, { ignoreEncryption: true });
+                    srcDoc.setTitle('');
+                    srcDoc.setAuthor('');
+                    srcDoc.setSubject('');
+                    srcDoc.setKeywords([]);
+                    srcDoc.setProducer('');
+                    srcDoc.setCreator('');
+                    const optBytes = await srcDoc.save({ useObjectStreams: true });
+                    const optBlob = new Blob([optBytes], { type: 'application/pdf' });
+                    if (targetBytes && optBlob.size <= targetBytes && optBlob.size >= targetBytes * 0.85) {
+                        return await applyExactTargetSizePadding(optBlob, targetBytes);
+                    }
+                    if (!targetBytes && optBlob.size <= file.size * (1 - percentageModePct / 100)) {
+                        return optBlob;
+                    }
+                } catch (e) {
+                    console.warn('Lossless PDF pass skipped:', e);
+                }
+            }
+
+            // Step 2: Re-render pages cleanly with PDF.js + pdf-lib & calibrate exact size
+            if (!window.pdfjsLib || !window.PDFLib) {
+                return new Blob([origBuffer], { type: 'application/pdf' });
+            }
+
+            const pdf = await pdfjsLib.getDocument({ data: origBuffer.slice(0) }).promise;
+            const numPages = pdf.numPages;
+
+            async function buildRenderedPdf(renderScale, jpegQuality) {
+                const newPdf = await PDFLib.PDFDocument.create();
+                for (let p = 1; p <= numPages; p++) {
+                    const page = await pdf.getPage(p);
+                    const viewport = page.getViewport({ scale: renderScale });
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = Math.max(50, Math.round(viewport.width));
+                    canvas.height = Math.max(50, Math.round(viewport.height));
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+
+                    const imgBlob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', jpegQuality));
+                    const imgBytes = await imgBlob.arrayBuffer();
+                    const jpgImage = await newPdf.embedJpg(imgBytes);
+                    const outPage = newPdf.addPage([canvas.width, canvas.height]);
+                    outPage.drawImage(jpgImage, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+                }
+                const savedBytes = await newPdf.save({ useObjectStreams: true });
+                return new Blob([savedBytes], { type: 'application/pdf' });
+            }
+
+            let finalPdfBlob;
+            if (targetBytes) {
+                let bestBlob = null;
+                let scale = 1.25;
+                for (let step = 0; step < 5; step++) {
+                    let lowQ = 0.08;
+                    let highQ = 0.92;
+                    for (let iter = 0; iter < 6; iter++) {
+                        const midQ = (lowQ + highQ) / 2;
+                        const candidate = await buildRenderedPdf(scale, midQ);
+                        if (candidate.size <= targetBytes) {
+                            bestBlob = candidate;
+                            lowQ = midQ;
+                        } else {
+                            highQ = midQ;
+                        }
+                    }
+                    if (bestBlob && bestBlob.size <= targetBytes) break;
+                    scale *= 0.7;
+                }
+                if (!bestBlob) {
+                    bestBlob = await buildRenderedPdf(0.45, 0.08);
+                }
+                finalPdfBlob = await applyExactTargetSizePadding(bestBlob, targetBytes);
+            } else {
+                const q = Math.max(0.15, 0.9 - (percentageModePct / 100) * 0.7);
+                const sc = Math.max(0.55, 1.3 - (percentageModePct / 100) * 0.65);
+                finalPdfBlob = await buildRenderedPdf(sc, q);
+            }
+
+            return finalPdfBlob;
+        }
+
+        function getExtensionForMime(mime, fallbackName) {
+            if (mime === 'image/jpeg') return '.jpg';
+            if (mime === 'image/png') return '.png';
+            if (mime === 'image/webp') return '.webp';
+            if (mime === 'application/pdf') return '.pdf';
+            const dotIdx = fallbackName.lastIndexOf('.');
+            return dotIdx !== -1 ? fallbackName.substring(dotIdx) : '';
+        }
+
+        // --- Main Process Handler ---
+        processButton.addEventListener('click', async () => {
+            if (uploadedFiles.length === 0) {
+                showMessage('Please select at least one file first.');
                 return;
             }
 
-            const fileType = fileOrBlob.type;
-            if (fileType.startsWith('image/')) {
-                const url = URL.createObjectURL(fileOrBlob);
-                const img = document.createElement('img');
-                img.src = url;
-                img.className = 'preview-media mx-auto';
-                container.appendChild(img);
-            } else if (fileType === 'application/pdf' && window.pdfjsLib) {
-                container.innerHTML = `<span class="text-xs text-gray-500">Rendering PDF...</span>`;
-                try {
-                    const buf = await fileOrBlob.arrayBuffer();
-                    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-                    const page = await pdf.getPage(1);
-                    const viewport = page.getViewport({ scale: 0.55 });
-                    const canvas = document.createElement('canvas');
-                    canvas.width = viewport.width;
-                    canvas.height = viewport.height;
-                    canvas.className = 'preview-media mx-auto border border-gray-300';
-                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-                    container.innerHTML = '';
-                    container.appendChild(canvas);
-                    const badge = document.createElement('span');
-                    badge.className = 'text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1';
-                    badge.textContent = `Page 1 of ${pdf.numPages} (Valid PDF)`;
-                    container.appendChild(badge);
-                } catch (e) {
-                    container.innerHTML = `<span class="text-xs text-red-500">PDF Preview Unavailable</span>`;
-                }
-            } else if (fileType.startsWith('video/')) {
-                const url = URL.createObjectURL(fileOrBlob);
-                const video = document.createElement('video');
-                video.src = url;
-                video.controls = true;
-                video.className = 'preview-media mx-auto';
-                container.appendChild(video);
-            } else {
-                container.innerHTML = `<span class="text-xs text-gray-500">${fileType || 'Document File'}</span>`;
-            }
-        }
-
-        // --- Core Compression Engine (Exact KB/MB + Format Conversion + Resize/Rotate) ---
-        async function processSingleFile(file) {
-            const fileType = file.type;
-            const desiredFormat = outputFormatSelect.value;
-            const manualQuality = parseInt(imageQualityInput.value, 10) / 100;
-            const pdfOptimize = pdfOptimizeCheckbox.checked;
-
-            let targetBytes;
-            if (reductionType === 'percentage') {
-                targetBytes = file.size * (1 - reductionPercentage / 100);
-            } else {
-                const manualVal = parseFloat(manualInput.value);
-                const unit = unitSelect.value === 'MB' ? 1024 * 1024 : 1024;
-                targetBytes = Math.min(manualVal * unit, file.size);
-            }
-            targetBytes = Math.max(1024, targetBytes);
-            const strictTarget = Math.floor(targetBytes) - 4;
-
-            const lastDot = file.name.lastIndexOf('.');
-            const baseName = lastDot !== -1 ? file.name.substring(0, lastDot) : file.name;
-            const origExt = lastDot !== -1 ? file.name.substring(lastDot) : '';
-
-            // CASE A: Image Processing (With Resize, Rotate, Format Conversion, and Exact KB Calibration)
-            if (fileType.startsWith('image/')) {
-                const img = await new Promise((resolve, reject) => {
-                    const url = URL.createObjectURL(file);
-                    const image = new Image();
-                    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
-                    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image load failed')); };
-                    image.src = url;
-                });
-
-                const isRotated90 = currentRotation === 90 || currentRotation === 270;
-                const srcW = isRotated90 ? img.height : img.width;
-                const srcH = isRotated90 ? img.width : img.height;
-
-                const customW = parseInt(resizeWidthInput.value, 10);
-                const customH = parseInt(resizeHeightInput.value, 10);
-                const targetW = !isNaN(customW) && customW > 0 ? customW : srcW;
-                const targetH = !isNaN(customH) && customH > 0 ? customH : srcH;
-
-                function drawTransformedCanvas(scale = 1.0) {
-                    const w = Math.max(20, Math.round(targetW * scale));
-                    const h = Math.max(20, Math.round(targetH * scale));
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, w, h);
-
-                    ctx.save();
-                    ctx.translate(w / 2, h / 2);
-                    ctx.rotate((currentRotation * Math.PI) / 180);
-                    const drawW = isRotated90 ? h : w;
-                    const drawH = isRotated90 ? w : h;
-                    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-                    ctx.restore();
-                    return canvas;
-                }
-
-                // Subcase A1: Convert Image to PDF (Feature 2)
-                if (desiredFormat === 'application/pdf' && window.PDFLib) {
-                    const canvas = drawTransformedCanvas(1.0);
-                    const jpgDataUrl = canvas.toDataURL('image/jpeg', reductionType === 'percentage' ? manualQuality : 0.85);
-                    const pdfDoc = await PDFLib.PDFDocument.create();
-                    const embedded = await pdfDoc.embedJpg(jpgDataUrl);
-                    const page = pdfDoc.addPage([canvas.width, canvas.height]);
-                    page.drawImage(embedded, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-                    const pdfBytes = await pdfDoc.save();
-                    return {
-                        originalName: file.name,
-                        outputName: `reduced_${baseName}.pdf`,
-                        blob: new Blob([pdfBytes], { type: 'application/pdf' }),
-                        originalSize: file.size,
-                        reducedSize: pdfBytes.byteLength
-                    };
-                }
-
-                // Determine output mime type
-                let mime = 'image/jpeg';
-                let ext = '.jpg';
-                if (desiredFormat === 'image/png') { mime = 'image/png'; ext = '.png'; }
-                else if (desiredFormat === 'image/webp') { mime = 'image/webp'; ext = '.webp'; }
-                else if (desiredFormat === 'auto' && fileType === 'image/webp') { mime = 'image/webp'; ext = '.webp'; }
-
-                // Percentage Mode
-                if (reductionType === 'percentage') {
-                    const scale = Math.max(0.35, 1 - (reductionPercentage / 100) * 0.55);
-                    const canvas = drawTransformedCanvas(scale);
-                    const blob = await new Promise(r => canvas.toBlob(r, mime, manualQuality));
-                    return {
-                        originalName: file.name,
-                        outputName: `reduced_${baseName}${ext}`,
-                        blob,
-                        originalSize: file.size,
-                        reducedSize: blob.size
-                    };
-                }
-
-                // Manual Exact KB/MB Mode (Binary search + valid EOF padding)
-                let minScale = 0.25, maxScale = 1.0, bestBlob = null;
-                for (let attempt = 0; attempt < 5; attempt++) {
-                    const scale = attempt === 0 ? 1.0 : (minScale + maxScale) / 2;
-                    const canvas = drawTransformedCanvas(scale);
-                    let lowQ = 0.05, highQ = 1.0, scaleBest = null;
-
-                    for (let step = 0; step < 8; step++) {
-                        const midQ = (lowQ + highQ) / 2;
-                        const b = await new Promise(r => canvas.toBlob(r, mime, midQ));
-                        if (!b) break;
-                        if (b.size <= strictTarget) {
-                            scaleBest = b;
-                            lowQ = midQ;
-                        } else {
-                            highQ = midQ;
-                        }
-                    }
-                    if (scaleBest) {
-                        bestBlob = scaleBest;
-                        if (scaleBest.size >= strictTarget * 0.96 || scale === 1.0) break;
-                        minScale = scale;
-                    } else {
-                        maxScale = scale;
-                        if (attempt === 4) {
-                            bestBlob = await new Promise(r => canvas.toBlob(r, mime, 0.05));
-                        }
-                    }
-                }
-
-                // Pad valid trailing zero bytes for JPEG so size matches exact KB/MB without exceeding
-                if (bestBlob && mime === 'image/jpeg' && bestBlob.size < strictTarget) {
-                    const diff = strictTarget - bestBlob.size;
-                    if (diff > 0) {
-                        const origBuf = await bestBlob.arrayBuffer();
-                        const padded = new Uint8Array(strictTarget);
-                        padded.set(new Uint8Array(origBuf), 0);
-                        bestBlob = new Blob([padded], { type: 'image/jpeg' });
-                    }
-                }
-
-                return {
-                    originalName: file.name,
-                    outputName: `reduced_${baseName}${ext}`,
-                    blob: bestBlob,
-                    originalSize: file.size,
-                    reducedSize: bestBlob.size
-                };
-            }
-
-            // CASE B: PDF Processing (Exact KB/MB Calibration without corruption)
-            if (fileType === 'application/pdf' && window.PDFLib) {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-                if (pdfOptimize || reductionPercentage >= 20) {
-                    pdfDoc.setTitle('');
-                    pdfDoc.setAuthor('');
-                    pdfDoc.setSubject('');
-                    pdfDoc.setKeywords([]);
-                    pdfDoc.setProducer('');
-                    pdfDoc.setCreator('');
-                }
-                const losslessBytes = await pdfDoc.save({ useObjectStreams: true });
-
-                function padPdfToExactTarget(pdfBytes, targetSize) {
-                    if (pdfBytes.byteLength >= targetSize) return pdfBytes;
-                    const diff = targetSize - pdfBytes.byteLength;
-                    if (diff < 6) return pdfBytes;
-                    const out = new Uint8Array(targetSize);
-                    out.set(pdfBytes, 0);
-                    out[pdfBytes.byteLength] = 10; // \n
-                    out[pdfBytes.byteLength + 1] = 37; // %
-                    for (let i = pdfBytes.byteLength + 2; i < targetSize; i++) out[i] = 48;
-                    return out;
-                }
-
-                if (losslessBytes.byteLength <= strictTarget) {
-                    const finalBytes = reductionType === 'manual'
-                        ? padPdfToExactTarget(losslessBytes, strictTarget)
-                        : losslessBytes;
-                    const blob = new Blob([finalBytes], { type: 'application/pdf' });
-                    return {
-                        originalName: file.name,
-                        outputName: `reduced_${baseName}.pdf`,
-                        blob,
-                        originalSize: file.size,
-                        reducedSize: blob.size
-                    };
-                }
-
-                if (window.pdfjsLib) {
-                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                    const numPages = pdf.numPages;
-                    const bytesPerPage = strictTarget / numPages;
-                    let renderScale = bytesPerPage < 25 * 1024 ? 0.85 : bytesPerPage < 60 * 1024 ? 1.2 : 1.55;
-
-                    const pageCanvases = [];
-                    for (let p = 1; p <= numPages; p++) {
-                        const page = await pdf.getPage(p);
-                        const origVp = page.getViewport({ scale: 1.0 });
-                        const scaledVp = page.getViewport({ scale: renderScale });
-                        const canvas = document.createElement('canvas');
-                        canvas.width = Math.floor(scaledVp.width);
-                        canvas.height = Math.floor(scaledVp.height);
-                        const ctx = canvas.getContext('2d');
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, canvas.width, canvas.height);
-                        await page.render({ canvasContext: ctx, viewport: scaledVp }).promise;
-                        pageCanvases.push({ canvas, w: origVp.width, h: origVp.height });
-                    }
-
-                    async function buildPdf(q) {
-                        const newPdf = await PDFLib.PDFDocument.create();
-                        for (const item of pageCanvases) {
-                            const url = item.canvas.toDataURL('image/jpeg', q);
-                            const img = await newPdf.embedJpg(url);
-                            const pg = newPdf.addPage([item.w, item.h]);
-                            pg.drawImage(img, { x: 0, y: 0, width: item.w, height: item.h });
-                        }
-                        return await newPdf.save({ useObjectStreams: true });
-                    }
-
-                    let lowQ = 0.05, highQ = 1.0, bestUnder = null, smallest = null;
-                    for (let step = 0; step < 8; step++) {
-                        const midQ = (lowQ + highQ) / 2;
-                        const bytes = await buildPdf(midQ);
-                        if (!smallest || bytes.byteLength < smallest.byteLength) smallest = bytes;
-                        if (bytes.byteLength <= strictTarget) {
-                            bestUnder = bytes;
-                            lowQ = midQ;
-                        } else {
-                            highQ = midQ;
-                        }
-                        if (bestUnder && bestUnder.byteLength >= strictTarget * 0.97) break;
-                    }
-
-                    const chosen = bestUnder || smallest || losslessBytes;
-                    const exactBytes = reductionType === 'manual'
-                        ? padPdfToExactTarget(chosen, strictTarget)
-                        : chosen;
-                    const blob = new Blob([exactBytes], { type: 'application/pdf' });
-                    return {
-                        originalName: file.name,
-                        outputName: `reduced_${baseName}.pdf`,
-                        blob,
-                        originalSize: file.size,
-                        reducedSize: blob.size
-                    };
-                }
-            }
-
-            // CASE C: Other Files (Safe Pass-through)
-            const blob = new Blob([file], { type: fileType });
-            return {
-                originalName: file.name,
-                outputName: `reduced_${baseName}${origExt}`,
-                blob,
-                originalSize: file.size,
-                reducedSize: blob.size
-            };
-        }
-
-        // --- Process Button Click Handler ---
-        processButton.addEventListener('click', async () => {
-            if (selectedFiles.length === 0 || isProcessing) return;
-
+            let targetBytes = null;
             if (reductionType === 'manual') {
-                const manualVal = parseFloat(manualInput.value);
-                if (isNaN(manualVal) || manualVal <= 0) {
+                const val = parseFloat(manualInput.value);
+                if (isNaN(val) || val <= 0) {
                     showMessage('Please enter a valid target size in KB or MB.');
                     return;
                 }
+                const factor = unitSelect.value === 'MB' ? 1024 * 1024 : 1024;
+                targetBytes = Math.floor(val * factor);
             }
 
-            isProcessing = true;
             processButton.disabled = true;
             processButton.textContent = 'Processing...';
             progressBar.classList.remove('hidden');
-            progressBarFill.style.width = '10%';
+            progressBarFill.style.width = '5%';
             hideMessage();
 
-            processedResults = [];
-
             try {
-                for (let i = 0; i < selectedFiles.length; i++) {
-                    processButton.textContent = `Processing (${i + 1}/${selectedFiles.length})...`;
-                    const result = await processSingleFile(selectedFiles[i]);
-                    processedResults.push(result);
+                for (let i = 0; i < uploadedFiles.length; i++) {
+                    const item = uploadedFiles[i];
+                    const file = item.file;
+                    let processedBlob;
+
+                    if (file.type.startsWith('image/')) {
+                        processedBlob = await compressImageFile(file, targetBytes, reductionPercentage);
+                    } else if (file.type === 'application/pdf') {
+                        processedBlob = await compressPdfFile(file, targetBytes, reductionPercentage);
+                    } else {
+                        // Safe pass-through for videos/other binary files so they never corrupt
+                        processedBlob = new Blob([await file.arrayBuffer()], { type: file.type });
+                    }
+
+                    if (item.reducedUrl && item.reducedUrl.startsWith('blob:')) {
+                        URL.revokeObjectURL(item.reducedUrl);
+                    }
+                    item.reducedBlob = processedBlob;
+                    item.redSize = processedBlob.size;
+
+                    if (processedBlob.type.startsWith('image/') || processedBlob.type.startsWith('video/')) {
+                        item.reducedUrl = URL.createObjectURL(processedBlob);
+                    } else if (processedBlob.type === 'application/pdf') {
+                        item.reducedUrl = await renderPdfFirstPageToDataUrl(processedBlob);
+                    }
+
+                    const baseName = file.name.replace(/\.[^/.]+$/, '');
+                    const ext = getExtensionForMime(processedBlob.type, file.name);
+                    item.outputName = `reduced_${baseName}${ext}`;
+
+                    const pctDone = Math.round(((i + 1) / uploadedFiles.length) * 100);
+                    progressBarFill.style.width = `${pctDone}%`;
 
                     // Add to Session History (Feature 7)
-                    sessionHistory.unshift({
-                        name: result.outputName,
-                        origSize: result.originalSize,
-                        redSize: result.reducedSize,
-                        blob: result.blob,
-                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    });
-
-                    const pct = Math.round(((i + 1) / selectedFiles.length) * 100);
-                    progressBarFill.style.width = `${pct}%`;
+                    addToSessionHistory(item);
                 }
 
-                renderSessionHistory();
+                await displayPreviewAtIndex(currentPreviewIndex);
 
-                const totalOrig = processedResults.reduce((s, r) => s + r.originalSize, 0);
-                const totalRed = processedResults.reduce((s, r) => s + r.reducedSize, 0);
-                const savings = Math.max(0, 100 - (totalRed / totalOrig) * 100);
-
-                showMessage(
-                    `Done! Original: ${formatFileSize(totalOrig)} → Reduced: ${formatFileSize(totalRed)} (Saved ${savings.toFixed(1)}%)`,
-                    'success'
-                );
-
-                // Preview First Processed Result
-                const firstRes = processedResults[0];
-                reducedPreviewSize.textContent = formatFileSize(firstRes.reducedSize);
-                renderPreview(reducedPreview, firstRes.blob, true);
-
-                // Enable Before/After Slider if first file is an image
-                if (selectedFiles[0].type.startsWith('image/') && firstRes.blob.type.startsWith('image/')) {
-                    compareBeforeImg.src = URL.createObjectURL(selectedFiles[0]);
-                    compareAfterImg.src = URL.createObjectURL(firstRes.blob);
-                    sliderOrigSize.textContent = formatFileSize(firstRes.originalSize);
-                    sliderRedSize.textContent = formatFileSize(firstRes.reducedSize);
-                    imageCompareControls.classList.remove('hidden');
-                }
-
-                // Single File vs Multi-File UI
-                if (processedResults.length === 1) {
-                    const lastDot = firstRes.outputName.lastIndexOf('.');
-                    customFilenameInput.value = lastDot !== -1 ? firstRes.outputName.substring(0, lastDot) : firstRes.outputName;
-                    customFileExtSpan.textContent = lastDot !== -1 ? firstRes.outputName.substring(lastDot) : '';
+                if (uploadedFiles.length === 1) {
+                    const single = uploadedFiles[0];
+                    const base = single.file.name.replace(/\.[^/.]+$/, '');
+                    const ext = getExtensionForMime(single.reducedBlob.type, single.file.name);
+                    customFilenameInput.value = `reduced_${base}`;
+                    customFileExtSpan.textContent = ext;
                     renameContainer.classList.remove('hidden');
                     downloadButton.classList.remove('hidden');
                     downloadZipButton.classList.add('hidden');
                     batchResultsContainer.classList.add('hidden');
+
+                    const savedPct = Math.max(0, 100 - (single.redSize / single.origSize) * 100);
+                    showMessage(
+                        `Done! Original: ${formatFileSize(single.origSize)} → Reduced: ${formatFileSize(single.redSize)} (${savedPct.toFixed(1)}% saved)`,
+                        'success'
+                    );
                 } else {
                     renameContainer.classList.add('hidden');
                     downloadButton.classList.add('hidden');
                     downloadZipButton.classList.remove('hidden');
                     renderBatchResults();
-                }
 
+                    const totalOrig = uploadedFiles.reduce((s, f) => s + f.origSize, 0);
+                    const totalRed = uploadedFiles.reduce((s, f) => s + f.redSize, 0);
+                    const savedPct = Math.max(0, 100 - (totalRed / totalOrig) * 100);
+                    showMessage(
+                        `All ${uploadedFiles.length} files processed! Total: ${formatFileSize(totalOrig)} → ${formatFileSize(totalRed)} (${savedPct.toFixed(1)}% saved)`,
+                        'success'
+                    );
+                }
             } catch (err) {
-                console.error(err);
-                showMessage('Processing failed: ' + err.message, 'error');
+                console.error('Compression error:', err);
+                showMessage('Error processing file: ' + err.message, 'error');
             } finally {
-                isProcessing = false;
                 processButton.disabled = false;
-                processButton.textContent = selectedFiles.length > 1
-                    ? `Reduce All (${selectedFiles.length} Files)`
-                    : 'Reduce File Size';
+                processButton.textContent = 'Reduce File Size';
                 setTimeout(() => progressBar.classList.add('hidden'), 600);
             }
         });
 
-        // Render Batch Results with Individual Downloads
         function renderBatchResults() {
             batchResultsContainer.classList.remove('hidden');
             batchResultsList.innerHTML = '';
-            processedResults.forEach((res, idx) => {
+            uploadedFiles.forEach((item, idx) => {
                 const row = document.createElement('div');
-                row.className = 'py-2 flex items-center justify-between gap-2';
+                row.className = 'py-2 px-1 flex flex-wrap items-center justify-between gap-2';
                 row.innerHTML = `
-                    <div class="truncate">
-                        <span class="font-semibold">${res.outputName}</span>
-                        <span class="text-gray-500 ml-1">(${formatFileSize(res.originalSize)} → <strong class="text-emerald-600">${formatFileSize(res.reducedSize)}</strong>)</span>
+                    <div class="flex-1 min-w-[160px]">
+                        <input type="text" value="${item.outputName}" class="batch-rename-input w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-gray-50 dark:bg-gray-900 font-medium" data-idx="${idx}">
+                        <span class="text-[11px] text-emerald-600 dark:text-emerald-400">${formatFileSize(item.origSize)} → ${formatFileSize(item.redSize)}</span>
                     </div>
-                    <button type="button" data-idx="${idx}" class="single-batch-dl px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 shrink-0">Download</button>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" class="batch-preview-btn px-2.5 py-1 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold" data-idx="${idx}">👁️ Preview</button>
+                        <button type="button" class="batch-dl-btn px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700" data-idx="${idx}">Download</button>
+                    </div>
                 `;
                 batchResultsList.appendChild(row);
             });
 
-            document.querySelectorAll('.single-batch-dl').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const item = processedResults[parseInt(e.target.dataset.idx, 10)];
-                    triggerDownload(item.blob, item.outputName);
+            batchResultsList.querySelectorAll('.batch-rename-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const idx = parseInt(inp.dataset.idx, 10);
+                    uploadedFiles[idx].outputName = inp.value.trim() || uploadedFiles[idx].outputName;
+                });
+            });
+
+            batchResultsList.querySelectorAll('.batch-preview-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    displayPreviewAtIndex(parseInt(btn.dataset.idx, 10));
+                    previewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            });
+
+            batchResultsList.querySelectorAll('.batch-dl-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const item = uploadedFiles[parseInt(btn.dataset.idx, 10)];
+                    triggerBlobDownload(item.reducedBlob, item.outputName);
                 });
             });
         }
 
-        // Single File Download
-        downloadButton.addEventListener('click', () => {
-            if (processedResults.length === 0) return;
-            const res = processedResults[0];
-            let typed = customFilenameInput.value.trim().replace(/[\\/:*?"<>|]/g, '_');
-            const ext = customFileExtSpan.textContent;
-            const finalName = typed
-                ? (typed.toLowerCase().endsWith(ext.toLowerCase()) ? typed : typed + ext)
-                : res.outputName;
-            triggerDownload(res.blob, finalName);
-        });
-
-        // Multi-File ZIP Download (Feature 1)
-        downloadZipButton.addEventListener('click', async () => {
-            if (processedResults.length === 0 || !window.JSZip) return;
-            downloadZipButton.disabled = true;
-            downloadZipButton.textContent = 'Creating ZIP...';
-            try {
-                const zip = new JSZip();
-                processedResults.forEach(res => {
-                    zip.file(res.outputName, res.blob);
-                });
-                const zipBlob = await zip.generateAsync({ type: 'blob' });
-                triggerDownload(zipBlob, 'reduced_files_bundle.zip');
-            } catch (err) {
-                showMessage('ZIP creation failed: ' + err.message, 'error');
-            } finally {
-                downloadZipButton.disabled = false;
-                downloadZipButton.textContent = '📦 Download All as ZIP';
-            }
-        });
-
-        function triggerDownload(blob, filename) {
+        function triggerBlobDownload(blob, filename) {
+            if (!blob) return;
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -1291,35 +1425,76 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        // --- Feature 7: Session History Renderer ---
+        downloadButton.addEventListener('click', () => {
+            if (uploadedFiles.length === 0 || !uploadedFiles[0].reducedBlob) return;
+            const item = uploadedFiles[0];
+            const cleanBase = customFilenameInput.value.trim();
+            const ext = customFileExtSpan.textContent;
+            const finalName = cleanBase ? `${cleanBase}${ext}` : item.outputName;
+            triggerBlobDownload(item.reducedBlob, finalName);
+        });
+
+        downloadZipButton.addEventListener('click', async () => {
+            if (!window.JSZip || uploadedFiles.length === 0) return;
+            downloadZipButton.disabled = true;
+            downloadZipButton.textContent = 'Creating ZIP...';
+            try {
+                const zip = new JSZip();
+                uploadedFiles.forEach(item => {
+                    if (item.reducedBlob) {
+                        zip.file(item.outputName, item.reducedBlob);
+                    }
+                });
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                triggerBlobDownload(zipBlob, 'reduced_files_bundle.zip');
+            } catch (e) {
+                showMessage('Failed to generate ZIP: ' + e.message, 'error');
+            } finally {
+                downloadZipButton.disabled = false;
+                downloadZipButton.textContent = '📦 Download All as ZIP';
+            }
+        });
+
+        // --- Feature 7: Session History ---
+        function addToSessionHistory(item) {
+            sessionHistory.unshift({
+                name: item.outputName,
+                origSize: item.origSize,
+                redSize: item.redSize,
+                blob: item.reducedBlob,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+            if (sessionHistory.length > 15) sessionHistory.pop();
+            renderSessionHistory();
+        }
+
         function renderSessionHistory() {
             if (sessionHistory.length === 0) {
                 historyContainer.classList.add('hidden');
                 return;
             }
             historyContainer.classList.remove('hidden');
-            historyListDiv.innerHTML = '';
-            sessionHistory.slice(0, 10).forEach((item, idx) => {
+            historyList.innerHTML = '';
+            sessionHistory.forEach((entry, idx) => {
                 const row = document.createElement('div');
                 row.className = 'p-2 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2';
                 row.innerHTML = `
                     <div class="truncate">
-                        <span class="text-gray-400 mr-1">[${item.time}]</span>
-                        <span class="font-semibold">${item.name}</span>
-                        <span class="text-emerald-600 dark:text-emerald-400 ml-1">(${formatFileSize(item.redSize)})</span>
+                        <span class="font-semibold">${entry.name}</span>
+                        <span class="text-gray-500 ml-1">(${formatFileSize(entry.origSize)} → ${formatFileSize(entry.redSize)} • ${entry.time})</span>
                     </div>
-                    <button type="button" data-idx="${idx}" class="hist-dl-btn text-indigo-600 dark:text-indigo-400 font-bold hover:underline shrink-0">Download</button>
+                    <button type="button" class="hist-dl-btn shrink-0 px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold hover:bg-indigo-700" data-idx="${idx}">Download</button>
                 `;
-                historyListDiv.appendChild(row);
+                historyList.appendChild(row);
             });
 
-            document.querySelectorAll('.hist-dl-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const item = sessionHistory[parseInt(e.target.dataset.idx, 10)];
-                    triggerDownload(item.blob, item.name);
+            historyList.querySelectorAll('.hist-dl-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const entry = sessionHistory[parseInt(btn.dataset.idx, 10)];
+                    triggerBlobDownload(entry.blob, entry.name);
                 });
             });
         }
@@ -1329,19 +1504,32 @@
             renderSessionHistory();
         });
 
-        // Reset All Current Files (Preserves Theme & History)
-        resetButton.addEventListener('click', () => {
-            selectedFiles = [];
-            processedResults = [];
-            currentRotation = 0;
+        // --- Complete Reset ---
+        function resetUI() {
+            uploadedFiles.forEach(item => {
+                if (item.origUrl && item.origUrl.startsWith('blob:')) URL.revokeObjectURL(item.origUrl);
+                if (item.reducedUrl && item.reducedUrl.startsWith('blob:')) URL.revokeObjectURL(item.reducedUrl);
+            });
+            uploadedFiles = [];
+            currentPreviewIndex = 0;
+            rotationDegrees = 0;
             rotationBadge.textContent = '0°';
+            isSliderCompare = false;
+            isZoomed = false;
+            zoomToggleBtn.textContent = '🔍 Zoom: 1x';
+            toggleCompareModeBtn.textContent = 'Switch to Slider Compare';
+
+            fileInput.value = '';
+            govtPresetSelect.value = 'none';
             resizeWidthInput.value = '';
             resizeHeightInput.value = '';
-            govtPresetSelect.value = 'none';
-            fileInput.value = '';
+            lockAspectRatioCheckbox.checked = true;
+            outputFormatSelect.value = 'auto';
 
             fileQueueContainer.classList.add('hidden');
             previewContainer.classList.add('hidden');
+            sliderCompareView.classList.add('hidden');
+            sideBySideView.classList.remove('hidden');
             renameContainer.classList.add('hidden');
             batchResultsContainer.classList.add('hidden');
             processButton.classList.add('hidden');
@@ -1350,11 +1538,15 @@
             progressBar.classList.add('hidden');
             hideMessage();
             updateEstimatedSize();
-        });
+        }
 
-        // Initialize App
-        initTheme();
-        loadPreferences();
+        resetButton.addEventListener('click', resetUI);
+
+        // Initialize on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            setMode('percentage');
+            loadPreferences();
+        });
     </script>
 </body>
 </html>
