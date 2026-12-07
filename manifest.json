@@ -1,16 +1,22 @@
 {
   "name": "File Size Reducer Tool",
-  "short_name": "SizeReducer",
-  "start_url": "./File%20Size%20Reducer%20Tool%20Enhancements.html",
+  "short_name": "SizeReducer v2",
+  "start_url": "./File%20Size%20Reducer%20Tool%20Enhancements.html?v=2",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#2563EB",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "https://cdn-icons-png.flaticon.com/512/9496/9496432.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg?v=2",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
